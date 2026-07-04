@@ -4,8 +4,12 @@ import * as path from 'path';
 
 let mainWindow: BrowserWindow | null = null;
 let isCheckingForUpdate = false;
+let isStartupUpdateCheck = false;
+let isDownloadingUpdate = false;
 
 const releaseUrl = 'https://github.com/scrafts/love-light-broadcast-tool/releases';
+
+autoUpdater.autoDownload = false;
 
 const showUpdateMessage = (type: 'info' | 'error', title: string, message: string) => {
     if (!mainWindow) return;
@@ -64,6 +68,43 @@ const manualUpdateCheck = () => {
         if (shouldShowError) {
             showUpdateMessage('error', '업데이트 오류', getUpdateErrorMessage(error));
         }
+    });
+};
+
+const startupUpdateCheck = () => {
+    if (!app.isPackaged) return;
+
+    isStartupUpdateCheck = true;
+    autoUpdater.checkForUpdates().catch(() => {
+        // 시작 시 자동 확인 실패는 조용히 넘기고, 사용자가 메뉴에서 직접 확인할 때만 자세히 안내합니다.
+        isStartupUpdateCheck = false;
+    });
+};
+
+const askToDownloadUpdate = (version: string) => {
+    if (!mainWindow) return false;
+
+    const response = dialog.showMessageBoxSync(mainWindow, {
+        type: 'question',
+        title: '업데이트 확인',
+        message: `업데이트가 있습니다.\n\n새 버전: ${version}\n다운로드 하겠습니까?`,
+        buttons: ['다운로드', '나중에'],
+        defaultId: 0,
+        cancelId: 1,
+    });
+
+    return response === 0;
+};
+
+const downloadUpdate = () => {
+    isDownloadingUpdate = true;
+    autoUpdater.downloadUpdate().catch((error) => {
+        if (isDownloadingUpdate) {
+            showUpdateMessage('error', '업데이트 오류', getUpdateErrorMessage(error));
+        }
+        isCheckingForUpdate = false;
+        isStartupUpdateCheck = false;
+        isDownloadingUpdate = false;
     });
 };
 
@@ -161,9 +202,7 @@ app.whenReady().then(() => {
     createMenu();
     createWindow();
 
-    if (app.isPackaged) {
-        autoUpdater.checkForUpdatesAndNotify();
-    }
+    startupUpdateCheck();
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
@@ -176,10 +215,18 @@ autoUpdater.on('checking-for-update', () => {
     // Background checks should stay quiet. Manual checks set isCheckingForUpdate before calling autoUpdater.
 });
 
-autoUpdater.on('update-available', () => {
-    if (isCheckingForUpdate) {
-        showUpdateMessage('info', '업데이트 확인', '새 업데이트가 있습니다. 다운로드가 완료되면 설치 여부를 다시 묻겠습니다.');
+autoUpdater.on('update-available', (info) => {
+    const shouldAskToDownload = isCheckingForUpdate || isStartupUpdateCheck;
+    isStartupUpdateCheck = false;
+
+    if (!shouldAskToDownload) return;
+
+    if (askToDownloadUpdate(info.version)) {
+        downloadUpdate();
+        return;
     }
+
+    isCheckingForUpdate = false;
 });
 
 autoUpdater.on('update-not-available', () => {
@@ -187,10 +234,13 @@ autoUpdater.on('update-not-available', () => {
         showUpdateMessage('info', '업데이트 확인', '현재 최신 버전을 사용하고 있습니다.');
     }
     isCheckingForUpdate = false;
+    isStartupUpdateCheck = false;
 });
 
 autoUpdater.on('update-downloaded', (info) => {
     isCheckingForUpdate = false;
+    isStartupUpdateCheck = false;
+    isDownloadingUpdate = false;
     if (!mainWindow) return;
 
     const response = dialog.showMessageBoxSync(mainWindow, {
@@ -208,10 +258,12 @@ autoUpdater.on('update-downloaded', (info) => {
 });
 
 autoUpdater.on('error', (error) => {
-    if (isCheckingForUpdate) {
+    if (isCheckingForUpdate || isDownloadingUpdate) {
         showUpdateMessage('error', '업데이트 오류', getUpdateErrorMessage(error));
     }
     isCheckingForUpdate = false;
+    isStartupUpdateCheck = false;
+    isDownloadingUpdate = false;
 });
 
 app.on('window-all-closed', () => {
