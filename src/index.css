@@ -271,11 +271,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   padding-right: 8px;
 }
 
-.copy-actions .btn {
-  min-height: 40px;
-  white-space: nowrap;
-}
-
 .song-list-header {
   display: flex;
   align-items: center;
@@ -290,19 +285,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   margin: 0;
   padding: 0;
   border-bottom: 0;
-}
-
-.song-ppt-open {
-  flex: 0 0 auto;
-  min-width: 78px;
-  min-height: 32px;
-  padding: 6px 11px;
-  font-size: 12px;
-}
-
-.song-ppt-open:disabled {
-  cursor: wait;
-  opacity: 0.65;
 }
 
 .song-ppt-match {
@@ -362,14 +344,108 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   box-sizing: border-box;
 }
 
-.bottom-tools-row .copy-actions {
-  flex-wrap: nowrap;
+.result-tools-with-clock {
+  width: 100%;
 }
 
-.bottom-tools-row .copy-actions .btn {
-  min-width: 0 !important;
-  padding-left: 12px;
-  padding-right: 12px;
+.bottom-tools-row .result-tools-card {
+  height: auto;
+}
+
+.result-tool-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 22px;
+}
+
+.result-tool-group {
+  min-width: 0;
+}
+
+.result-tool-group-ppt {
+  padding-left: 22px;
+  border-left: 1px solid var(--border-color);
+}
+
+.result-tool-group-title {
+  margin-bottom: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.result-tool-buttons {
+  display: grid;
+  gap: 8px;
+}
+
+.result-tool-buttons-youtube {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.result-tool-buttons-ppt {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.result-tool-buttons .btn {
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 10px;
+  white-space: nowrap;
+}
+
+.result-tool-buttons .btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.result-ppt-status {
+  margin-top: 8px;
+}
+
+.worship-clock-launch-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.worship-clock-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.worship-clock-launch:hover {
+  background: #f1f5f9;
+  border-color: #64748b;
+}
+
+@media (max-width: 760px) {
+  .result-tool-groups {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .result-tool-group-ppt {
+    padding-top: 18px;
+    padding-left: 0;
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+
+  .result-tool-buttons-youtube {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 1000px) {

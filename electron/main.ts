@@ -201,6 +201,36 @@ const registerPowerPointHandlers = () => {
     ipcMain.handle('powerpoint:select-folder', selectPowerPointFolder);
     ipcMain.handle('powerpoint:select-file', selectPowerPointFile);
 
+    ipcMain.handle('powerpoint:open-worship', async (_event, worshipType: string) => {
+        const worshipDeckTitle = getWorshipDeckTitle(worshipType ?? '');
+        if (!worshipDeckTitle) {
+            return {
+                success: false,
+                message: '수요·금요·주일예배의 생방송자막 PPT만 자동으로 열 수 있습니다.',
+            };
+        }
+
+        try {
+            const matches = await findDesktopWorshipDecks(worshipDeckTitle);
+            if (matches.length === 0) {
+                return { success: false, message: `바탕 화면에서 예배 PPT를 찾지 못했습니다: ${worshipType}` };
+            }
+            if (matches.length > 1) {
+                return { success: false, message: `바탕 화면에 같은 예배 PPT가 여러 개입니다: ${worshipType}` };
+            }
+
+            const openError = await shell.openPath(matches[0]);
+            return openError
+                ? { success: false, message: openError }
+                : { success: true, message: '', outputPath: matches[0] };
+        } catch (error) {
+            return {
+                success: false,
+                message: error instanceof Error ? error.message : '예배 PPT를 열지 못했습니다.',
+            };
+        }
+    });
+
     ipcMain.handle('powerpoint:find-songs', async (_event, request: PowerPointMatchRequest) => {
         const folderPath = request?.folderPath;
         const songs = Array.isArray(request?.songs) ? request.songs : [];

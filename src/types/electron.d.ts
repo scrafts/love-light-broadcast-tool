@@ -17,6 +17,7 @@ declare global {
     electronAPI?: {
       selectPowerPointFolder: () => Promise<string | null>;
       selectPowerPointFile: () => Promise<string | null>;
+      openWorshipPowerPoint: (worshipType: string) => Promise<PowerPointResult>;
       findSongPowerPoints: (request: {
         folderPath: string;
         songs: Array<{ query: string; candidates: string[] }>;

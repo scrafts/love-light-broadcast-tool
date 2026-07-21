@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   selectPowerPointFolder: () => ipcRenderer.invoke('powerpoint:select-folder'),
   selectPowerPointFile: () => ipcRenderer.invoke('powerpoint:select-file'),
+  openWorshipPowerPoint: (worshipType) => ipcRenderer.invoke('powerpoint:open-worship', worshipType),
   findSongPowerPoints: (request) => ipcRenderer.invoke('powerpoint:find-songs', request),
   mergePowerPointFiles: (request) => ipcRenderer.invoke('powerpoint:merge-files', request),
   onPowerPointFolderSelected: (callback) => {

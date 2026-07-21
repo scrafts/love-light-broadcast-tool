@@ -95,6 +95,7 @@ export default function App() {
     const [closingPptMatch, setClosingPptMatch] = useState<PptMatch | null>(null);
     const [pptStatus, setPptStatus] = useState('');
     const [isOpeningPowerPoint, setIsOpeningPowerPoint] = useState(false);
+    const [isOpeningWorshipPowerPoint, setIsOpeningWorshipPowerPoint] = useState(false);
     const matchedPptSignaturesRef = useRef<string[]>([]);
     const matchedClosingPptSignatureRef = useRef('');
 
@@ -269,6 +270,25 @@ export default function App() {
         getPowerPointLookup(song, forcedNonHymnSongs[index] ?? false)
     ));
 
+    const handleOpenWorshipPowerPoint = async () => {
+        if (!window.electronAPI) {
+            setPptStatus('설치된 프로그램에서만 PPT 열기를 사용할 수 있습니다.');
+            return;
+        }
+
+        setIsOpeningWorshipPowerPoint(true);
+        setPptStatus('');
+
+        try {
+            const result = await window.electronAPI.openWorshipPowerPoint(effectiveWorshipType);
+            setPptStatus(result.message);
+        } catch (error) {
+            setPptStatus(error instanceof Error ? error.message : '예배 PPT를 열지 못했습니다.');
+        } finally {
+            setIsOpeningWorshipPowerPoint(false);
+        }
+    };
+
     const handleOpenPowerPoint = async () => {
         if (!window.electronAPI) {
             setPptStatus('설치된 프로그램에서만 PPT 열기를 사용할 수 있습니다.');
@@ -426,11 +446,8 @@ export default function App() {
                         songs={songs}
                         pptFolderPath={pptFolderPath}
                         pptMatches={pptMatches}
-                        pptStatus={pptStatus}
-                        isOpeningPowerPoint={isOpeningPowerPoint}
                         forcedNonHymnSongs={forcedNonHymnSongs}
                         onSongChange={handleSongChange}
-                        onOpenPowerPoint={handleOpenPowerPoint}
                         onForceNonHymnChange={handleSongForceNonHymnChange}
                         onAddSong={addSong}
                         onRemoveSong={removeSong}
@@ -457,6 +474,12 @@ export default function App() {
                         descriptionResult={generateDescriptionString()}
                         onCopy={copyToClipboard}
                         copyStatus={copyStatus}
+                        pptStatus={pptStatus}
+                        pptFolderPath={pptFolderPath}
+                        isOpeningWorshipPowerPoint={isOpeningWorshipPowerPoint}
+                        isOpeningSongPowerPoint={isOpeningPowerPoint}
+                        onOpenWorshipPowerPoint={handleOpenWorshipPowerPoint}
+                        onOpenSongPowerPoint={handleOpenPowerPoint}
                     />
                 </div>
             </div>

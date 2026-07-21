@@ -9,11 +9,8 @@ interface SongListProps {
     filePath?: string;
     message: string;
   }>;
-  pptStatus: string;
-  isOpeningPowerPoint: boolean;
   forcedNonHymnSongs: boolean[];
   onSongChange: (index: number, value: string) => void;
-  onOpenPowerPoint: () => void;
   onForceNonHymnChange: (index: number, value: boolean) => void;
   onAddSong: (index?: number) => void;
   onRemoveSong: (index: number) => void;
@@ -23,11 +20,8 @@ export const SongList: React.FC<SongListProps> = ({
   songs,
   pptFolderPath,
   pptMatches,
-  pptStatus,
-  isOpeningPowerPoint,
   forcedNonHymnSongs,
   onSongChange,
-  onOpenPowerPoint,
   onForceNonHymnChange,
   onAddSong,
   onRemoveSong
@@ -68,15 +62,6 @@ export const SongList: React.FC<SongListProps> = ({
     <section className="glass-card">
       <div className="song-list-header">
         <h2 className="section-title">찬양 목록</h2>
-        <button
-          type="button"
-          onClick={onOpenPowerPoint}
-          className="btn btn-secondary song-ppt-open"
-          disabled={isOpeningPowerPoint}
-          title={pptFolderPath || '처음 실행할 때 찬양 PPT 폴더를 선택합니다.'}
-        >
-          {isOpeningPowerPoint ? '여는 중...' : 'PPT 열기'}
-        </button>
       </div>
       <div style={{ marginBottom: '0', overflowY: 'auto' }}>
         {songs.map((song, idx) => {
@@ -170,7 +155,6 @@ export const SongList: React.FC<SongListProps> = ({
           );
         })}
       </div>
-      {pptStatus && <div className="song-ppt-status">{pptStatus}</div>}
     </section>
   );
 };

@@ -7,6 +7,12 @@ interface ResultDisplayProps {
   descriptionResult: string;
   onCopy: (text: string, label: string) => void;
   copyStatus: string;
+  pptStatus: string;
+  pptFolderPath: string;
+  isOpeningWorshipPowerPoint: boolean;
+  isOpeningSongPowerPoint: boolean;
+  onOpenWorshipPowerPoint: () => void;
+  onOpenSongPowerPoint: () => void;
 }
 
 const padTime = (value: number) => String(value).padStart(2, '0');
@@ -59,7 +65,20 @@ const formatCountdown = (milliseconds: number) => {
   return `예배 시작까지 ${minutes}분 ${seconds}초`;
 };
 
-export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType, titleResult, descriptionResult, onCopy, copyStatus }) => {
+export const ResultDisplay: React.FC<ResultDisplayProps> = ({
+  date,
+  worshipType,
+  titleResult,
+  descriptionResult,
+  onCopy,
+  copyStatus,
+  pptStatus,
+  pptFolderPath,
+  isOpeningWorshipPowerPoint,
+  isOpeningSongPowerPoint,
+  onOpenWorshipPowerPoint,
+  onOpenSongPowerPoint
+}) => {
   const [showYoutubeInput, setShowYoutubeInput] = useState(false);
   const [youtubeLink, setYoutubeLink] = useState('');
   const [isBasicOnly, setIsBasicOnly] = useState(false);
@@ -210,43 +229,60 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
 
   return (
     <>
-      <section className="glass-card">
-      <div className="flex gap-2 flex-wrap copy-actions">
-        <button
-          onClick={() => onCopy(titleResult, '방송 제목')}
-          className="btn btn-primary"
-          style={{ flex: 1, minWidth: '120px' }}
-        >
-          방송 제목 복사
-        </button>
+      <div className="result-tools-with-clock">
+        <section className="glass-card result-tools-card">
+          <div className="result-tool-groups">
+            <div className="result-tool-group">
+              <div className="result-tool-group-title">유튜브 관련</div>
+              <div className="result-tool-buttons result-tool-buttons-youtube">
+                <button
+                  onClick={() => onCopy(titleResult, '방송 제목')}
+                  className="btn btn-primary"
+                >
+                  방송 제목 복사
+                </button>
 
-        <button
-          onClick={() => onCopy(descriptionResult, '방송 설명')}
-          className="btn btn-primary"
-          style={{ flex: 1, minWidth: '120px' }}
-        >
-          방송 설명 복사
-        </button>
+                <button
+                  onClick={() => onCopy(descriptionResult, '방송 설명')}
+                  className="btn btn-primary"
+                >
+                  방송 설명 복사
+                </button>
 
-        <button
-          onClick={() => {
-            setShowYoutubeInput(prev => !prev);
-            setYoutubeLinkError('');
-          }}
-          className="btn btn-primary"
-          style={{ flex: 1, minWidth: '120px' }}
-        >
-          {showYoutubeInput ? '복사 취소' : '카톡 링크 복사'}
-        </button>
+                <button
+                  onClick={() => {
+                    setShowYoutubeInput(prev => !prev);
+                    setYoutubeLinkError('');
+                  }}
+                  className="btn btn-primary"
+                >
+                  {showYoutubeInput ? '복사 취소' : '카톡 링크 복사'}
+                </button>
+              </div>
+            </div>
 
-        <button
-          onClick={() => setShowWorshipClockFullScreen(true)}
-          className="btn btn-secondary"
-          style={{ flex: 1, minWidth: '120px' }}
-        >
-          시계 보기
-        </button>
-      </div>
+            <div className="result-tool-group result-tool-group-ppt">
+              <div className="result-tool-group-title">PPT 관련</div>
+              <div className="result-tool-buttons result-tool-buttons-ppt">
+                <button
+                  onClick={onOpenWorshipPowerPoint}
+                  className="btn btn-secondary"
+                  disabled={isOpeningWorshipPowerPoint}
+                >
+                  {isOpeningWorshipPowerPoint ? '여는 중...' : '예배 PPT 열기'}
+                </button>
+                <button
+                  onClick={onOpenSongPowerPoint}
+                  className="btn btn-secondary"
+                  disabled={isOpeningSongPowerPoint}
+                  title={pptFolderPath || '처음 실행할 때 찬양 PPT 폴더를 선택합니다.'}
+                >
+                  {isOpeningSongPowerPoint ? '여는 중...' : '찬양 PPT 열기'}
+                </button>
+              </div>
+              {pptStatus && <div className="song-ppt-status result-ppt-status">{pptStatus}</div>}
+            </div>
+          </div>
 
       {showYoutubeInput && (
         <div style={{ marginTop: '16px', padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
@@ -309,7 +345,20 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
         </div>
       )}
 
-      </section>
+        </section>
+
+        <div className="worship-clock-launch-row">
+          <button
+            type="button"
+            onClick={() => setShowWorshipClockFullScreen(true)}
+            className="worship-clock-launch"
+            title="시계 보기"
+            aria-label="시계 보기"
+          >
+            🕒
+          </button>
+        </div>
+      </div>
 
       {showWorshipClockFullScreen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1000, minHeight: '100vh', background: '#020617', color: '#f8fafc', display: 'flex', flexDirection: 'column', padding: '32px', boxSizing: 'border-box' }}>
