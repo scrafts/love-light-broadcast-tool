@@ -354,21 +354,25 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .result-tool-groups {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 22px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
 .result-tool-group {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
 
 .result-tool-group-ppt {
-  padding-left: 22px;
-  border-left: 1px solid var(--border-color);
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
 }
 
 .result-tool-group-title {
-  margin-bottom: 10px;
+  margin: 0;
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 700;
@@ -380,17 +384,18 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .result-tool-buttons-youtube {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(108px, 124px));
 }
 
 .result-tool-buttons-ppt {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(108px, 124px));
 }
 
 .result-tool-buttons .btn {
   min-width: 0;
-  min-height: 42px;
-  padding: 9px 10px;
+  min-height: 36px;
+  padding: 7px 9px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -400,6 +405,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .result-ppt-status {
+  grid-column: 2;
   margin-top: 8px;
 }
 
@@ -431,20 +437,23 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 @media (max-width: 760px) {
-  .result-tool-groups {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-
-  .result-tool-group-ppt {
-    padding-top: 18px;
-    padding-left: 0;
-    border-top: 1px solid var(--border-color);
-    border-left: 0;
+  .result-tool-group {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 8px;
   }
 
   .result-tool-buttons-youtube {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .result-tool-buttons-ppt {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-tool-buttons .btn {
+    padding-right: 6px;
+    padding-left: 6px;
+    font-size: 12px;
   }
 }
 
