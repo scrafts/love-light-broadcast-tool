@@ -233,7 +233,6 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
         <section className="glass-card result-tools-card">
           <div className="result-tool-groups">
             <div className="result-tool-group">
-              <div className="result-tool-group-title">유튜브 관련</div>
               <div className="result-tool-buttons result-tool-buttons-youtube">
                 <button
                   onClick={() => onCopy(titleResult, '방송 제목')}
@@ -262,7 +261,6 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
             </div>
 
             <div className="result-tool-group result-tool-group-ppt">
-              <div className="result-tool-group-title">PPT 관련</div>
               <div className="result-tool-buttons result-tool-buttons-ppt">
                 <button
                   onClick={onOpenWorshipPowerPoint}
