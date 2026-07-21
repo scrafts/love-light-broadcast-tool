@@ -312,7 +312,7 @@ const registerPowerPointHandlers = () => {
 
             return {
                 success: true,
-                message: '원본은 그대로 두고 임시 예배 PPT를 만들어 열었습니다.',
+                message: '원본은 그대로 두고 찬양만 담은 임시 PPT를 만들어 열었습니다.',
                 outputPath: temporaryPath,
             };
         } catch (error) {
