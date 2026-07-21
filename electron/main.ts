@@ -290,8 +290,8 @@ const registerPowerPointHandlers = () => {
         const closingSourcePath = request?.closingSourcePath;
         const closingSectionName = request?.closingSectionName;
 
-        if (sourcePaths.length === 0) {
-            return { success: false, message: '일치하는 찬양 PPT가 없습니다.' };
+        if (sourcePaths.length === 0 && !closingSourcePath) {
+            return { success: false, message: '열 수 있는 PPT가 없습니다.' };
         }
         if (!sourcePaths.every((filePath) => typeof filePath === 'string' && path.isAbsolute(filePath) && isPowerPointFile(filePath))) {
             return { success: false, message: '올바른 PowerPoint 파일만 선택할 수 있습니다.' };

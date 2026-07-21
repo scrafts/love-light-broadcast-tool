@@ -39,13 +39,17 @@ targetPath = args(0)
 openingSourceCount = CInt(args(1))
 closingNameIndex = openingSourceCount + 2
 
-If openingSourceCount < 1 Or args.Count < closingNameIndex + 2 Then
+If openingSourceCount < 0 Or args.Count < closingNameIndex + 2 Then
     QuitWithError "INVALID_ARGUMENTS"
 End If
 
 closingSectionName = args(closingNameIndex)
 closingSourcePath = args(closingNameIndex + 1)
 hasClosingReplacement = (Len(closingSectionName) > 0 And Len(closingSourcePath) > 0)
+
+If openingSourceCount = 0 And Not hasClosingReplacement Then
+    QuitWithError "INVALID_ARGUMENTS"
+End If
 
 Set ppt = CreateObject("PowerPoint.Application")
 CheckError "CREATE_POWERPOINT"
@@ -77,7 +81,7 @@ For sectionIndex = 1 To totalSections
     End If
 Next
 
-If Not openingSectionFound Then
+If openingSourceCount > 0 And Not openingSectionFound Then
     QuitWithError "NO_SONG_SECTIONS"
 End If
 If hasClosingReplacement And Not closingSectionFound Then

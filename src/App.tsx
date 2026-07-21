@@ -328,15 +328,17 @@ export default function App() {
             setPptMatches(matches);
             setClosingPptMatch(finalClosingMatch);
 
-            const problems = matches
-                .map((match, index) => ({ match, song: songs[index].trim() }))
-                .filter(({ match, song }) => song && match.status !== 'matched');
-            if (problems.length > 0) {
-                setPptStatus(problems.map(({ match }) => match.message).join('\n'));
-                return;
-            }
-            if (finalClosingMatch && finalClosingMatch.status !== 'matched') {
-                setPptStatus(finalClosingMatch.message);
+            const matchedOpeningPaths = matches
+                .map((match, index) => (
+                    songs[index].trim() && match.status === 'matched' ? match.filePath : undefined
+                ))
+                .filter((filePath): filePath is string => Boolean(filePath));
+            const matchedClosingPath = finalClosingMatch?.status === 'matched'
+                ? finalClosingMatch.filePath
+                : undefined;
+
+            if (matchedOpeningPaths.length === 0 && !matchedClosingPath) {
+                setPptStatus('열 수 있는 PPT가 없습니다.');
                 return;
             }
 
@@ -350,14 +352,12 @@ export default function App() {
             }
 
             const result = await window.electronAPI.mergePowerPointFiles({
-                sourcePaths: matches
-                    .map((match, index) => songs[index].trim() ? match.filePath : undefined)
-                    .filter((filePath): filePath is string => Boolean(filePath)),
+                sourcePaths: matchedOpeningPaths,
                 folderPath,
                 worshipType: effectiveWorshipType,
                 basePath,
-                closingSourcePath: finalClosingMatch?.filePath,
-                closingSectionName: finalClosingMatch ? (isFriday ? '찬송가' : '봉헌') : undefined,
+                closingSourcePath: matchedClosingPath,
+                closingSectionName: matchedClosingPath ? (isFriday ? '찬송가' : '봉헌') : undefined,
             });
             setPptStatus(result.message);
         } catch (error) {
