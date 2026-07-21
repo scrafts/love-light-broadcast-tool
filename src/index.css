@@ -276,6 +276,73 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   white-space: nowrap;
 }
 
+.song-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.song-list-header .section-title {
+  margin: 0;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.song-ppt-open {
+  flex: 0 0 auto;
+  min-width: 78px;
+  min-height: 32px;
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+.song-ppt-open:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.song-ppt-match {
+  margin-top: 6px;
+  padding-left: 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.song-ppt-match-matched {
+  color: #15803d;
+}
+
+.song-ppt-match-matching {
+  color: #64748b;
+}
+
+.song-ppt-match-missing,
+.song-ppt-match-ambiguous {
+  color: #b45309;
+}
+
+.closing-ppt-match {
+  padding-left: 0;
+}
+
+.song-ppt-status {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  white-space: pre-line;
+}
+
 .top-input-stack > .glass-card {
   width: var(--panel-width);
   max-width: 100%;

@@ -3,8 +3,17 @@ import { getHymnTitleByNumber, findHymnByTitle } from '../utils';
 
 interface SongListProps {
   songs: string[];
+  pptFolderPath: string;
+  pptMatches: Array<{
+    status: 'matching' | 'matched' | 'missing' | 'ambiguous';
+    filePath?: string;
+    message: string;
+  }>;
+  pptStatus: string;
+  isOpeningPowerPoint: boolean;
   forcedNonHymnSongs: boolean[];
   onSongChange: (index: number, value: string) => void;
+  onOpenPowerPoint: () => void;
   onForceNonHymnChange: (index: number, value: boolean) => void;
   onAddSong: (index?: number) => void;
   onRemoveSong: (index: number) => void;
@@ -12,8 +21,13 @@ interface SongListProps {
 
 export const SongList: React.FC<SongListProps> = ({
   songs,
+  pptFolderPath,
+  pptMatches,
+  pptStatus,
+  isOpeningPowerPoint,
   forcedNonHymnSongs,
   onSongChange,
+  onOpenPowerPoint,
   onForceNonHymnChange,
   onAddSong,
   onRemoveSong
@@ -52,7 +66,18 @@ export const SongList: React.FC<SongListProps> = ({
 
   return (
     <section className="glass-card">
-      <h2 className="section-title">찬양 목록</h2>
+      <div className="song-list-header">
+        <h2 className="section-title">찬양 목록</h2>
+        <button
+          type="button"
+          onClick={onOpenPowerPoint}
+          className="btn btn-secondary song-ppt-open"
+          disabled={isOpeningPowerPoint}
+          title={pptFolderPath || '처음 실행할 때 찬양 PPT 폴더를 선택합니다.'}
+        >
+          {isOpeningPowerPoint ? '여는 중...' : 'PPT 열기'}
+        </button>
+      </div>
       <div style={{ marginBottom: '0', overflowY: 'auto' }}>
         {songs.map((song, idx) => {
           const trimmed = song.trim();
@@ -136,10 +161,16 @@ export const SongList: React.FC<SongListProps> = ({
                   </select>
                 </div>
               )}
+              {trimmed && (
+                <div className={`song-ppt-match song-ppt-match-${pptMatches[idx]?.status ?? 'missing'}`} title={pptMatches[idx]?.filePath}>
+                  {pptMatches[idx]?.message || (pptFolderPath ? 'PPT 찾는 중...' : '찬양 PPT 폴더를 선택해주세요.')}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+      {pptStatus && <div className="song-ppt-status">{pptStatus}</div>}
     </section>
   );
 };

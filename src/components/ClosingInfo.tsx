@@ -10,6 +10,11 @@ interface ClosingInfoProps {
   setIsLovePraiseTeam: (val: boolean) => void;
   isForcedNonHymn: boolean;
   setIsForcedNonHymn: (val: boolean) => void;
+  pptMatch: {
+    status: 'matching' | 'matched' | 'missing' | 'ambiguous';
+    filePath?: string;
+    message: string;
+  } | null;
 }
 
 export const ClosingInfo: React.FC<ClosingInfoProps> = ({
@@ -20,7 +25,8 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
   isLovePraiseTeam,
   setIsLovePraiseTeam,
   isForcedNonHymn,
-  setIsForcedNonHymn
+  setIsForcedNonHymn,
+  pptMatch
 }) => {
   const trimmed = closingSong.trim();
   const hymnTitleFromNumber = getHymnTitleByNumber(trimmed);
@@ -97,6 +103,11 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
           </label>
         )}
       </div>
+      {!isLovePraiseTeam && trimmed && pptMatch && (
+        <div className={`song-ppt-match closing-ppt-match song-ppt-match-${pptMatch.status}`} title={pptMatch.filePath}>
+          {pptMatch.message}
+        </div>
+      )}
     </section>
   );
 };
