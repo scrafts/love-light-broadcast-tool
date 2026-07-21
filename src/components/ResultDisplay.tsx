@@ -11,6 +11,28 @@ interface ResultDisplayProps {
 
 const padTime = (value: number) => String(value).padStart(2, '0');
 
+const CLOCK_OFFSET_STORAGE_KEY = 'worship-clock-offset-milliseconds';
+const MAX_CLOCK_OFFSET_MILLISECONDS = 24 * 60 * 60 * 1000;
+
+const clampClockOffset = (offsetMilliseconds: number) => Math.max(
+  -MAX_CLOCK_OFFSET_MILLISECONDS,
+  Math.min(MAX_CLOCK_OFFSET_MILLISECONDS, Math.round(offsetMilliseconds))
+);
+
+const readStoredClockOffset = () => {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const storedOffset = window.localStorage.getItem(CLOCK_OFFSET_STORAGE_KEY);
+    if (storedOffset === null) return null;
+
+    const parsedOffset = Number(storedOffset);
+    return Number.isFinite(parsedOffset) ? clampClockOffset(parsedOffset) : null;
+  } catch {
+    return null;
+  }
+};
+
 const getClockTimeParts = (date: Date) => ({
   main: `${padTime(date.getHours())}:${padTime(date.getMinutes())}:${padTime(date.getSeconds())}`,
   milliseconds: String(date.getMilliseconds()).padStart(3, '0')
@@ -44,8 +66,10 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
   const [youtubeLinkError, setYoutubeLinkError] = useState('');
   const [showDvrReminder, setShowDvrReminder] = useState(false);
   const [isClockCalibrationActive, setIsClockCalibrationActive] = useState(false);
-  const [clockOffsetMilliseconds, setClockOffsetMilliseconds] = useState(0);
-  const [hasClockCalibration, setHasClockCalibration] = useState(false);
+  const [clockOffsetMilliseconds, setClockOffsetMilliseconds] = useState(() => readStoredClockOffset() ?? 0);
+  const [hasClockCalibration, setHasClockCalibration] = useState(() => readStoredClockOffset() !== null);
+  const [showClockOffsetEditor, setShowClockOffsetEditor] = useState(false);
+  const [clockOffsetInput, setClockOffsetInput] = useState(() => String(readStoredClockOffset() ?? 0));
   const [now, setNow] = useState(() => new Date());
   const [customWorshipTime, setCustomWorshipTime] = useState('');
   const [showWorshipTimeEditor, setShowWorshipTimeEditor] = useState(false);
@@ -65,7 +89,24 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
     setCustomWorshipTime('');
     setShowWorshipTimeEditor(false);
     setShowWorshipClockFullScreen(false);
+    setShowClockOffsetEditor(false);
   }, [worshipType, date]);
+
+  useEffect(() => {
+    try {
+      if (hasClockCalibration) {
+        window.localStorage.setItem(CLOCK_OFFSET_STORAGE_KEY, String(clockOffsetMilliseconds));
+      } else {
+        window.localStorage.removeItem(CLOCK_OFFSET_STORAGE_KEY);
+      }
+    } catch {
+      // The clock still works when browser storage is unavailable.
+    }
+  }, [clockOffsetMilliseconds, hasClockCalibration]);
+
+  useEffect(() => {
+    setClockOffsetInput(String(clockOffsetMilliseconds));
+  }, [clockOffsetMilliseconds]);
 
   useEffect(() => {
     let timeoutId = 0;
@@ -109,6 +150,40 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isClockCalibrationActive]);
+
+  const adjustClockOffset = (amount: number) => {
+    setClockOffsetMilliseconds(prev => clampClockOffset(prev + amount));
+    setHasClockCalibration(true);
+  };
+
+  const applyClockOffsetInput = () => {
+    const trimmedOffset = clockOffsetInput.trim();
+    if (!trimmedOffset) return;
+
+    const parsedOffset = Number(trimmedOffset);
+    if (!Number.isFinite(parsedOffset)) return;
+
+    setClockOffsetMilliseconds(clampClockOffset(parsedOffset));
+    setHasClockCalibration(true);
+  };
+
+  const handleClockOffsetInputChange = (value: string) => {
+    if (value === '' || value === '-') {
+      setClockOffsetInput(value);
+      return;
+    }
+
+    const parsedOffset = Number(value);
+    if (!Number.isFinite(parsedOffset)) return;
+
+    setClockOffsetInput(String(clampClockOffset(parsedOffset)));
+  };
+
+  const resetClockOffset = () => {
+    setClockOffsetMilliseconds(0);
+    setHasClockCalibration(false);
+    setClockOffsetInput('0');
+  };
 
   const handleKakaoCopy = () => {
     if (!youtubeLink.trim()) {
@@ -256,6 +331,7 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
                   onClick={() => {
                     setShowWorshipClockFullScreen(false);
                     setIsClockCalibrationActive(false);
+                    setShowClockOffsetEditor(false);
                   }}
                   className="btn btn-secondary"
                   style={{ padding: '12px 18px', fontSize: '15px' }}
@@ -287,7 +363,7 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
             </div>
           </div>
 
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: '28px' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column-reverse', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: '28px' }}>
             <div style={{ lineHeight: 0.9, fontWeight: 900, letterSpacing: '0.04em', fontVariantNumeric: 'tabular-nums', display: 'flex', alignItems: 'baseline', justifyContent: 'center', width: '100%' }}>
               {(() => {
                 const clockTime = getClockTimeParts(adjustedNow);
@@ -327,6 +403,13 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
               >
                 {showClockMilliseconds ? 'ms 숨김' : 'ms 보기'}
               </button>
+              <button
+                onClick={() => setShowClockOffsetEditor(prev => !prev)}
+                className={`btn ${showClockOffsetEditor ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ padding: '14px 20px', fontSize: '16px' }}
+              >
+                {showClockOffsetEditor ? '오차 수정 닫기' : '오차 수정'}
+              </button>
             </div>
 
             <div style={{ color: isClockCalibrationActive ? '#fbbf24' : '#94a3b8', fontSize: '18px', lineHeight: 1.5, minHeight: '40px' }}>
@@ -336,49 +419,70 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({ date, worshipType,
                   ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                       <span>{formatOffset(clockOffsetMilliseconds)}</span>
-                      <div className="flex gap-2 items-center justify-center flex-wrap">
-                        <button
-                          onClick={() => setClockOffsetMilliseconds(prev => prev - 60000)}
-                          className="btn btn-secondary"
-                          style={{ padding: '8px 12px', fontSize: '14px' }}
-                        >
-                          1분 -
-                        </button>
-                        <button
-                          onClick={() => setClockOffsetMilliseconds(prev => prev - 1000)}
-                          className="btn btn-secondary"
-                          style={{ padding: '8px 12px', fontSize: '14px' }}
-                        >
-                          1초 -
-                        </button>
-                        <button
-                          onClick={() => {
-                            setClockOffsetMilliseconds(0);
-                            setHasClockCalibration(false);
-                          }}
-                          className="btn btn-secondary"
-                          style={{ padding: '8px 12px', fontSize: '14px' }}
-                        >
-                          초기화
-                        </button>
-                        <button
-                          onClick={() => setClockOffsetMilliseconds(prev => prev + 1000)}
-                          className="btn btn-secondary"
-                          style={{ padding: '8px 12px', fontSize: '14px' }}
-                        >
-                          1초 +
-                        </button>
-                        <button
-                          onClick={() => setClockOffsetMilliseconds(prev => prev + 60000)}
-                          className="btn btn-secondary"
-                          style={{ padding: '8px 12px', fontSize: '14px' }}
-                        >
-                          1분 +
-                        </button>
-                      </div>
                     </div>
                   )
                   : '오차 측정 전입니다.'}
+
+              {showClockOffsetEditor && !isClockCalibrationActive && (
+                <div style={{ marginTop: '14px', padding: '14px', width: 'min(460px, calc(100vw - 64px))', boxSizing: 'border-box', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '8px', width: '100%' }}>
+                    {[
+                      { label: '1분', amount: 60000 },
+                      { label: '1초', amount: 1000 },
+                      { label: '100ms', amount: 100 },
+                      { label: '1ms', amount: 1 }
+                    ].map(({ label, amount }) => (
+                      <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <button
+                          onClick={() => adjustClockOffset(-amount)}
+                          className="btn btn-secondary"
+                          style={{ padding: '8px', fontSize: '14px', width: '100%', minWidth: 0, height: '38px', boxSizing: 'border-box' }}
+                        >
+                          {label} -
+                        </button>
+                        <button
+                          onClick={() => adjustClockOffset(amount)}
+                          className="btn btn-secondary"
+                          style={{ padding: '8px', fontSize: '14px', width: '100%', minWidth: 0, height: '38px', boxSizing: 'border-box' }}
+                        >
+                          {label} +
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex gap-2 items-center justify-center flex-wrap">
+                    <label htmlFor="clock-offset-input" style={{ color: '#cbd5e1', fontSize: '14px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      직접 입력 (ms)
+                    </label>
+                    <input
+                      id="clock-offset-input"
+                      type="number"
+                      step="1"
+                      min={-MAX_CLOCK_OFFSET_MILLISECONDS}
+                      max={MAX_CLOCK_OFFSET_MILLISECONDS}
+                      value={clockOffsetInput}
+                      onChange={(event) => handleClockOffsetInputChange(event.target.value)}
+                      onKeyDown={(event) => event.key === 'Enter' && applyClockOffsetInput()}
+                      style={{ width: '150px', padding: '8px 10px', fontSize: '15px' }}
+                    />
+                    <button
+                      onClick={applyClockOffsetInput}
+                      className="btn btn-primary"
+                      style={{ padding: '8px 14px', fontSize: '14px' }}
+                    >
+                      적용
+                    </button>
+                    <button
+                      onClick={resetClockOffset}
+                      className="btn btn-secondary"
+                      style={{ padding: '8px 14px', fontSize: '14px' }}
+                    >
+                      초기화
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

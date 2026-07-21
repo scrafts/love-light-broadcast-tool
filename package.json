@@ -20,6 +20,12 @@
     "directories": {
       "output": "release"
     },
+    "extraResources": [
+      {
+        "from": "electron/powerpoint-merge.vbs",
+        "to": "powerpoint-merge.vbs"
+      }
+    ],
     "artifactName": "love-light-broadcast-tool-setup-${version}.${ext}",
     "win": {
       "target": "nsis",

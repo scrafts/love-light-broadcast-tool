@@ -1,6 +1,8 @@
-import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import * as path from 'path';
+import * as fs from 'fs/promises';
+import { spawn } from 'child_process';
 
 let mainWindow: BrowserWindow | null = null;
 let isCheckingForUpdate = false;
@@ -8,8 +10,305 @@ let isStartupUpdateCheck = false;
 let isDownloadingUpdate = false;
 
 const releaseUrl = 'https://github.com/scrafts/love-light-broadcast-tool/releases';
+const powerPointExtensions = new Set(['.ppt', '.pptx', '.pptm']);
 
 autoUpdater.autoDownload = false;
+
+type PowerPointMergeRequest = {
+    sourcePaths: string[];
+    folderPath: string;
+    worshipType: string;
+    basePath?: string;
+    closingSourcePath?: string;
+    closingSectionName?: string;
+};
+
+type PowerPointSongLookup = {
+    query: string;
+    candidates: string[];
+};
+
+type PowerPointMatchRequest = {
+    folderPath: string;
+    songs: PowerPointSongLookup[];
+};
+
+const isPowerPointFile = (filePath: string) => powerPointExtensions.has(path.extname(filePath).toLowerCase());
+
+const normalizePowerPointTitle = (value: string) => value
+    .normalize('NFKC')
+    .toLocaleLowerCase('ko-KR')
+    .replace(/[^0-9a-z가-힣]/g, '');
+
+const getPowerPointTitleAliases = (filePath: string) => {
+    const title = path.parse(filePath).name;
+    const titleWithoutHymnNumber = title.replace(/^\s*\d+\s*장\s*/, '').trim();
+    return [...new Set([title, titleWithoutHymnNumber].map(normalizePowerPointTitle).filter(Boolean))];
+};
+
+const getWorshipDeckTitle = (worshipType: string) => {
+    if (worshipType.includes('수요')) return '생방송자막수';
+    if (worshipType.includes('금요')) return '생방송자막금';
+    if (worshipType.includes('주일')) return '생방송자막주일';
+    return null;
+};
+
+const findPowerPointFiles = async (folderPath: string): Promise<string[]> => {
+    const files: string[] = [];
+    const entries = await fs.readdir(folderPath, { withFileTypes: true });
+
+    for (const entry of entries) {
+        const entryPath = path.join(folderPath, entry.name);
+        if (entry.isDirectory()) {
+            files.push(...await findPowerPointFiles(entryPath));
+        } else if (entry.isFile() && isPowerPointFile(entryPath)) {
+            files.push(entryPath);
+        }
+    }
+
+    return files;
+};
+
+const selectPowerPointFolder = async () => {
+    if (!mainWindow) return null;
+
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: '찬양 PowerPoint 폴더 선택',
+        properties: ['openDirectory'],
+    });
+
+    return result.canceled ? null : result.filePaths[0];
+};
+
+const selectPowerPointFile = async () => {
+    if (!mainWindow) return null;
+
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: '예배 기준 PowerPoint 선택',
+        properties: ['openFile'],
+        filters: [
+            { name: 'PowerPoint 파일', extensions: ['pptx', 'pptm', 'ppt'] },
+        ],
+    });
+
+    return result.canceled ? null : result.filePaths[0];
+};
+
+const findDesktopWorshipDecks = async (normalizedTitle: string) => {
+    const oneDrivePath = process.env.OneDrive;
+    const desktopCandidates = [
+        app.getPath('desktop'),
+        oneDrivePath ? path.join(oneDrivePath, '바탕 화면') : '',
+        oneDrivePath ? path.join(oneDrivePath, 'Desktop') : '',
+        path.join(app.getPath('home'), 'Desktop'),
+    ].filter(Boolean);
+    const uniqueDesktopPaths = [...new Set(desktopCandidates.map((desktopPath) => path.resolve(desktopPath)))];
+    const matches: string[] = [];
+
+    for (const desktopPath of uniqueDesktopPaths) {
+        try {
+            const entries = await fs.readdir(desktopPath, { withFileTypes: true });
+            for (const entry of entries) {
+                const filePath = path.join(desktopPath, entry.name);
+                if (entry.isFile()
+                    && isPowerPointFile(filePath)
+                    && normalizePowerPointTitle(path.parse(filePath).name) === normalizedTitle) {
+                    matches.push(filePath);
+                }
+            }
+        } catch {
+            // Some systems expose only one of the Desktop paths above.
+        }
+    }
+
+    return [...new Set(matches.map((filePath) => path.resolve(filePath)))];
+};
+
+const powerPointMergeErrors: Record<string, string> = {
+    INVALID_ARGUMENTS: 'PowerPoint 병합에 필요한 파일 정보가 올바르지 않습니다.',
+    CREATE_POWERPOINT: 'Microsoft PowerPoint를 실행하지 못했습니다.',
+    OPEN_BASE: '예배 기준 PPT를 열지 못했습니다. 파일이 열려 있다면 닫고 다시 시도해주세요.',
+    READ_SECTIONS: '예배 PPT의 구역 정보를 읽지 못했습니다.',
+    NO_SONG_SECTIONS: '예배 PPT에서 숫자로 된 찬양 구역을 찾지 못했습니다.',
+    DELETE_SECTIONS: '기존 찬양 구역을 정리하지 못했습니다.',
+    DELETE_SLIDES: '기존 찬양 슬라이드를 삭제하지 못했습니다.',
+    INSERT_SLIDES: '찬양 슬라이드를 가져오지 못했습니다.',
+    MISSING_CLOSING_SECTION: '예배 PPT에서 후반부 찬양 구역을 찾지 못했습니다.',
+    REBUILD_SECTIONS: '예배 PPT의 구역을 다시 구성하지 못했습니다.',
+    SAVE_RESULT: '수정한 예배 PPT를 저장하지 못했습니다.',
+};
+
+const getPowerPointMergeScriptPath = () => (
+    app.isPackaged
+        ? path.join(process.resourcesPath, 'powerpoint-merge.vbs')
+        : path.join(app.getAppPath(), 'electron', 'powerpoint-merge.vbs')
+);
+
+const runPowerPointMerge = (
+    sourcePaths: string[],
+    basePath: string,
+    closingSectionName?: string,
+    closingSourcePath?: string,
+) => new Promise<void>((resolve, reject) => {
+    const child = spawn('cscript.exe', [
+        '//Nologo',
+        getPowerPointMergeScriptPath(),
+        basePath,
+        String(sourcePaths.length),
+        ...sourcePaths,
+        closingSectionName ?? '',
+        closingSourcePath ?? '',
+    ], { windowsHide: true });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+        stdout += chunk;
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+    });
+    child.on('error', (error: NodeJS.ErrnoException) => {
+        const message = error.code === 'EPERM'
+            ? 'Windows 보안 프로그램이 PowerPoint 자동화를 차단했습니다.'
+            : 'PowerPoint 자동화 프로그램을 실행하지 못했습니다.';
+        reject(new Error(message));
+    });
+    child.on('close', (code) => {
+        if (code === 0) {
+            resolve();
+            return;
+        }
+
+        const markerLine = stdout
+            .split(/\r?\n/)
+            .find((line) => line.startsWith('__LLBT_ERROR__'));
+        const errorCode = markerLine
+            ?.slice('__LLBT_ERROR__'.length)
+            .split('|')[0]
+            .trim();
+        reject(new Error(
+            (errorCode && powerPointMergeErrors[errorCode])
+            || stderr.trim()
+            || 'PowerPoint 슬라이드 합치기에 실패했습니다.'
+        ));
+    });
+});
+
+const registerPowerPointHandlers = () => {
+    ipcMain.handle('powerpoint:select-folder', selectPowerPointFolder);
+    ipcMain.handle('powerpoint:select-file', selectPowerPointFile);
+
+    ipcMain.handle('powerpoint:find-songs', async (_event, request: PowerPointMatchRequest) => {
+        const folderPath = request?.folderPath;
+        const songs = Array.isArray(request?.songs) ? request.songs : [];
+
+        if (!folderPath || !path.isAbsolute(folderPath)) {
+            return songs.map(() => ({ status: 'missing', message: '찬양 PPT 폴더를 선택해주세요.' }));
+        }
+
+        try {
+            const files = await findPowerPointFiles(folderPath);
+            const filesByTitle = new Map<string, string[]>();
+
+            for (const filePath of files) {
+                for (const normalizedTitle of getPowerPointTitleAliases(filePath)) {
+                    const matches = filesByTitle.get(normalizedTitle) ?? [];
+                    matches.push(filePath);
+                    filesByTitle.set(normalizedTitle, matches);
+                }
+            }
+
+            return songs.map((song) => {
+                const candidates = Array.isArray(song.candidates) ? song.candidates : [];
+                const matchedPaths = [...new Set(candidates.flatMap((candidate) => (
+                    filesByTitle.get(normalizePowerPointTitle(candidate)) ?? []
+                )))];
+
+                if (matchedPaths.length === 1) {
+                    return {
+                        status: 'matched',
+                        filePath: matchedPaths[0],
+                        message: path.basename(matchedPaths[0]),
+                    };
+                }
+                if (matchedPaths.length > 1) {
+                    return {
+                        status: 'ambiguous',
+                        message: `같은 제목의 PPT가 ${matchedPaths.length}개 있습니다.`,
+                    };
+                }
+
+                return {
+                    status: 'missing',
+                    message: `일치하는 PPT를 찾지 못했습니다: ${song.query}`,
+                };
+            });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : '찬양 PPT 폴더를 읽지 못했습니다.';
+            return songs.map(() => ({ status: 'missing', message }));
+        }
+    });
+
+    ipcMain.handle('powerpoint:merge-files', async (_event, request: PowerPointMergeRequest) => {
+        const sourcePaths = Array.isArray(request?.sourcePaths) ? request.sourcePaths : [];
+        const folderPath = request?.folderPath;
+        const worshipType = request?.worshipType ?? '';
+        const selectedBasePath = request?.basePath;
+        const closingSourcePath = request?.closingSourcePath;
+        const closingSectionName = request?.closingSectionName;
+
+        if (sourcePaths.length === 0) {
+            return { success: false, message: '일치하는 찬양 PPT가 없습니다.' };
+        }
+        if (!sourcePaths.every((filePath) => typeof filePath === 'string' && path.isAbsolute(filePath) && isPowerPointFile(filePath))) {
+            return { success: false, message: '올바른 PowerPoint 파일만 선택할 수 있습니다.' };
+        }
+        if (closingSourcePath && (!path.isAbsolute(closingSourcePath) || !isPowerPointFile(closingSourcePath))) {
+            return { success: false, message: '후반부 찬양 PowerPoint 파일이 올바르지 않습니다.' };
+        }
+        if (!folderPath || !path.isAbsolute(folderPath)) {
+            return { success: false, message: '찬양 PPT 폴더를 다시 선택해주세요.' };
+        }
+
+        try {
+            const worshipDeckTitle = getWorshipDeckTitle(worshipType);
+            let basePath = selectedBasePath;
+
+            if (!basePath && worshipDeckTitle) {
+                const baseMatches = await findDesktopWorshipDecks(worshipDeckTitle);
+                if (baseMatches.length !== 1) {
+                    throw new Error(baseMatches.length === 0
+                        ? `바탕 화면에서 예배 기준 PPT를 찾지 못했습니다: ${worshipType}`
+                        : `바탕 화면에 같은 예배 기준 PPT가 여러 개입니다: ${worshipType}`);
+                }
+                [basePath] = baseMatches;
+            }
+
+            if (!basePath || !path.isAbsolute(basePath) || !isPowerPointFile(basePath)) {
+                throw new Error('예배 기준 PPT를 직접 선택해주세요.');
+            }
+
+            await Promise.all([...sourcePaths, basePath, ...(closingSourcePath ? [closingSourcePath] : [])].map((filePath) => fs.access(filePath)));
+            await runPowerPointMerge(sourcePaths, basePath, closingSectionName, closingSourcePath);
+            const openError = await shell.openPath(basePath);
+            if (openError) throw new Error(openError);
+
+            return {
+                success: true,
+                message: '예배 PPT의 찬양 슬라이드를 교체하고 열었습니다.',
+                outputPath: basePath,
+            };
+        } catch (error) {
+            return {
+                success: false,
+                message: error instanceof Error ? error.message : 'PowerPoint 슬라이드 합치기에 실패했습니다.',
+            };
+        }
+    });
+};
 
 const showUpdateMessage = (type: 'info' | 'error', title: string, message: string) => {
     if (!mainWindow) return;
@@ -114,6 +413,16 @@ const createMenu = () => {
             label: '파일',
             submenu: [
                 {
+                    label: '찬양 PPT 폴더 선택',
+                    click: async () => {
+                        const folderPath = await selectPowerPointFolder();
+                        if (folderPath && mainWindow) {
+                            mainWindow.webContents.send('powerpoint:folder-selected', folderPath);
+                        }
+                    },
+                },
+                { type: 'separator' },
+                {
                     label: '업데이트 확인',
                     click: manualUpdateCheck,
                 },
@@ -199,6 +508,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+    registerPowerPointHandlers();
     createMenu();
     createWindow();
 

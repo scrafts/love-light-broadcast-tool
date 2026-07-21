@@ -1,0 +1,35 @@
+export {};
+
+type PowerPointResult = {
+  success: boolean;
+  message: string;
+  outputPath?: string;
+};
+
+type PowerPointSongMatch = {
+  status: 'matching' | 'matched' | 'missing' | 'ambiguous';
+  filePath?: string;
+  message: string;
+};
+
+declare global {
+  interface Window {
+    electronAPI?: {
+      selectPowerPointFolder: () => Promise<string | null>;
+      selectPowerPointFile: () => Promise<string | null>;
+      findSongPowerPoints: (request: {
+        folderPath: string;
+        songs: Array<{ query: string; candidates: string[] }>;
+      }) => Promise<PowerPointSongMatch[]>;
+      mergePowerPointFiles: (request: {
+        sourcePaths: string[];
+        folderPath: string;
+        worshipType: string;
+        basePath?: string;
+        closingSourcePath?: string;
+        closingSectionName?: string;
+      }) => Promise<PowerPointResult>;
+      onPowerPointFolderSelected: (callback: (folderPath: string) => void) => () => void;
+    };
+  }
+}
