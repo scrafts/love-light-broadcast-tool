@@ -33,9 +33,9 @@ If args.Count < 4 Then
     QuitWithError "INVALID_ARGUMENTS"
 End If
 
-Dim basePath, openingSourceCount, closingNameIndex
+Dim targetPath, openingSourceCount, closingNameIndex
 Dim closingSectionName, closingSourcePath, hasClosingReplacement
-basePath = args(0)
+targetPath = args(0)
 openingSourceCount = CInt(args(1))
 closingNameIndex = openingSourceCount + 2
 
@@ -51,7 +51,7 @@ Set ppt = CreateObject("PowerPoint.Application")
 CheckError "CREATE_POWERPOINT"
 ppt.Visible = True
 
-Set target = ppt.Presentations.Open(basePath, False, False, False)
+Set target = ppt.Presentations.Open(targetPath, False, False, False)
 CheckError "OPEN_BASE"
 
 Dim totalSections, totalSlides

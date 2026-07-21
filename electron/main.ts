@@ -127,7 +127,7 @@ const findDesktopWorshipDecks = async (normalizedTitle: string) => {
 const powerPointMergeErrors: Record<string, string> = {
     INVALID_ARGUMENTS: 'PowerPoint 병합에 필요한 파일 정보가 올바르지 않습니다.',
     CREATE_POWERPOINT: 'Microsoft PowerPoint를 실행하지 못했습니다.',
-    OPEN_BASE: '예배 기준 PPT를 열지 못했습니다. 파일이 열려 있다면 닫고 다시 시도해주세요.',
+    OPEN_BASE: '임시 예배 PPT를 열지 못했습니다. 파일이 열려 있다면 닫고 다시 시도해주세요.',
     READ_SECTIONS: '예배 PPT의 구역 정보를 읽지 못했습니다.',
     NO_SONG_SECTIONS: '예배 PPT에서 숫자로 된 찬양 구역을 찾지 못했습니다.',
     DELETE_SECTIONS: '기존 찬양 구역을 정리하지 못했습니다.',
@@ -135,7 +135,7 @@ const powerPointMergeErrors: Record<string, string> = {
     INSERT_SLIDES: '찬양 슬라이드를 가져오지 못했습니다.',
     MISSING_CLOSING_SECTION: '예배 PPT에서 후반부 찬양 구역을 찾지 못했습니다.',
     REBUILD_SECTIONS: '예배 PPT의 구역을 다시 구성하지 못했습니다.',
-    SAVE_RESULT: '수정한 예배 PPT를 저장하지 못했습니다.',
+    SAVE_RESULT: '수정한 임시 예배 PPT를 저장하지 못했습니다.',
 };
 
 const getPowerPointMergeScriptPath = () => (
@@ -292,14 +292,28 @@ const registerPowerPointHandlers = () => {
             }
 
             await Promise.all([...sourcePaths, basePath, ...(closingSourcePath ? [closingSourcePath] : [])].map((filePath) => fs.access(filePath)));
-            await runPowerPointMerge(sourcePaths, basePath, closingSectionName, closingSourcePath);
-            const openError = await shell.openPath(basePath);
+            const temporaryDirectory = path.join(app.getPath('temp'), 'love-light-broadcast-tool');
+            const baseExtension = path.extname(basePath);
+            const temporaryPath = path.join(
+                temporaryDirectory,
+                `${path.parse(basePath).name}-임시-${Date.now()}${baseExtension}`,
+            );
+
+            await fs.mkdir(temporaryDirectory, { recursive: true });
+            try {
+                await fs.copyFile(basePath, temporaryPath);
+            } catch {
+                throw new Error('예배 기준 PPT의 임시 복사본을 만들지 못했습니다.');
+            }
+
+            await runPowerPointMerge(sourcePaths, temporaryPath, closingSectionName, closingSourcePath);
+            const openError = await shell.openPath(temporaryPath);
             if (openError) throw new Error(openError);
 
             return {
                 success: true,
-                message: '예배 PPT의 찬양 슬라이드를 교체하고 열었습니다.',
-                outputPath: basePath,
+                message: '원본은 그대로 두고 임시 예배 PPT를 만들어 열었습니다.',
+                outputPath: temporaryPath,
             };
         } catch (error) {
             return {
