@@ -33,7 +33,10 @@ type PowerPointMatchRequest = {
     songs: PowerPointSongLookup[];
 };
 
-const isPowerPointFile = (filePath: string) => powerPointExtensions.has(path.extname(filePath).toLowerCase());
+const isPowerPointFile = (filePath: string) => (
+    !path.basename(filePath).startsWith('~$')
+    && powerPointExtensions.has(path.extname(filePath).toLowerCase())
+);
 
 const normalizePowerPointTitle = (value: string) => value
     .normalize('NFKC')
