@@ -120,6 +120,20 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
   }, [worshipType, date]);
 
   useEffect(() => {
+    if (!showWorshipClockFullScreen) return;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousDocumentOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousDocumentOverflow;
+    };
+  }, [showWorshipClockFullScreen]);
+
+  useEffect(() => {
     try {
       if (hasClockCalibration) {
         window.localStorage.setItem(CLOCK_OFFSET_STORAGE_KEY, String(clockOffsetMilliseconds));
