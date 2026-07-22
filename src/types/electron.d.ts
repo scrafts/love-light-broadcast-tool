@@ -10,6 +10,7 @@ type PowerPointSongMatch = {
   status: 'matching' | 'matched' | 'missing' | 'ambiguous';
   filePath?: string;
   message: string;
+  options?: Array<{ filePath: string; label: string }>;
 };
 
 declare global {
@@ -17,6 +18,7 @@ declare global {
     electronAPI?: {
       selectPowerPointFolder: () => Promise<string | null>;
       selectPowerPointFile: () => Promise<string | null>;
+      openPowerPointFile: (filePath: string) => Promise<PowerPointResult>;
       openWorshipPowerPoint: (worshipType: string) => Promise<PowerPointResult>;
       findSongPowerPoints: (request: {
         folderPath: string;

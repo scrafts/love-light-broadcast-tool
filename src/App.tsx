@@ -20,6 +20,21 @@ type PptMatch = {
     status: 'matching' | 'matched' | 'missing' | 'ambiguous';
     filePath?: string;
     message: string;
+    options?: Array<{ filePath: string; label: string }>;
+};
+
+const applyPptSelection = (match: PptMatch, selectedPath?: string): PptMatch => {
+    if (!selectedPath) return match;
+
+    const selectedOption = match.options?.find((option) => option.filePath === selectedPath);
+    return selectedOption
+        ? {
+            status: 'matched',
+            filePath: selectedOption.filePath,
+            message: selectedOption.label,
+            options: match.options,
+        }
+        : match;
 };
 
 const formatVerseRange = (passage: Passage) => {
@@ -96,6 +111,7 @@ export default function App() {
     const [pptStatus, setPptStatus] = useState('');
     const [isOpeningPowerPoint, setIsOpeningPowerPoint] = useState(false);
     const [isOpeningWorshipPowerPoint, setIsOpeningWorshipPowerPoint] = useState(false);
+    const [openingSongPptIndex, setOpeningSongPptIndex] = useState<number | null>(null);
     const matchedPptSignaturesRef = useRef<string[]>([]);
     const matchedClosingPptSignatureRef = useRef('');
 
@@ -241,6 +257,35 @@ export default function App() {
         setForcedNonHymnSongs(newForced);
     };
 
+    const handlePptMatchSelect = (index: number, filePath: string) => {
+        setPptMatches((previousMatches) => previousMatches.map((match, matchIndex) => (
+            matchIndex === index ? applyPptSelection(match, filePath) : match
+        )));
+    };
+
+    const handleClosingPptMatchSelect = (filePath: string) => {
+        setClosingPptMatch((previousMatch) => (
+            previousMatch ? applyPptSelection(previousMatch, filePath) : previousMatch
+        ));
+    };
+
+    const handleOpenMatchedSongPowerPoint = async (index: number) => {
+        const filePath = pptMatches[index]?.filePath;
+        if (!filePath || !window.electronAPI) return;
+
+        setOpeningSongPptIndex(index);
+        setPptStatus('');
+
+        try {
+            const result = await window.electronAPI.openPowerPointFile(filePath);
+            setPptStatus(result.message);
+        } catch (error) {
+            setPptStatus(error instanceof Error ? error.message : '찬양 PPT를 열지 못했습니다.');
+        } finally {
+            setOpeningSongPptIndex(null);
+        }
+    };
+
     const addSong = (index?: number) => {
         if (typeof index === 'number') {
             const newSongs = [...songs];
@@ -323,8 +368,13 @@ export default function App() {
                 folderPath,
                 songs: allLookups,
             });
-            const matches = allMatches.slice(0, openingLookups.length);
-            const finalClosingMatch = shouldReplaceClosing ? allMatches[openingLookups.length] : null;
+            const matches = allMatches
+                .slice(0, openingLookups.length)
+                .map((match, index) => applyPptSelection(match, pptMatches[index]?.filePath));
+            const rawClosingMatch = shouldReplaceClosing ? allMatches[openingLookups.length] : null;
+            const finalClosingMatch = rawClosingMatch
+                ? applyPptSelection(rawClosingMatch, closingPptMatch?.filePath)
+                : null;
             setPptMatches(matches);
             setClosingPptMatch(finalClosingMatch);
 
@@ -447,7 +497,10 @@ export default function App() {
                         pptFolderPath={pptFolderPath}
                         pptMatches={pptMatches}
                         forcedNonHymnSongs={forcedNonHymnSongs}
+                        openingPptIndex={openingSongPptIndex}
                         onSongChange={handleSongChange}
+                        onPptMatchSelect={handlePptMatchSelect}
+                        onOpenMatchedPowerPoint={handleOpenMatchedSongPowerPoint}
                         onForceNonHymnChange={handleSongForceNonHymnChange}
                         onAddSong={addSong}
                         onRemoveSong={removeSong}
@@ -464,6 +517,7 @@ export default function App() {
                             isForcedNonHymn={isClosingSongForcedNonHymn}
                             setIsForcedNonHymn={setIsClosingSongForcedNonHymn}
                             pptMatch={closingPptMatch}
+                            onPptMatchSelect={handleClosingPptMatchSelect}
                         />
                     )}
 

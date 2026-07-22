@@ -14,7 +14,9 @@ interface ClosingInfoProps {
     status: 'matching' | 'matched' | 'missing' | 'ambiguous';
     filePath?: string;
     message: string;
+    options?: Array<{ filePath: string; label: string }>;
   } | null;
+  onPptMatchSelect: (filePath: string) => void;
 }
 
 export const ClosingInfo: React.FC<ClosingInfoProps> = ({
@@ -26,7 +28,8 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
   setIsLovePraiseTeam,
   isForcedNonHymn,
   setIsForcedNonHymn,
-  pptMatch
+  pptMatch,
+  onPptMatchSelect
 }) => {
   const trimmed = closingSong.trim();
   const hymnTitleFromNumber = getHymnTitleByNumber(trimmed);
@@ -104,9 +107,24 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
         )}
       </div>
       {!isLovePraiseTeam && trimmed && pptMatch && (
-        <div className={`song-ppt-match closing-ppt-match song-ppt-match-${pptMatch.status}`} title={pptMatch.filePath}>
-          {pptMatch.message}
-        </div>
+        <>
+          <div className={`song-ppt-match closing-ppt-match song-ppt-match-${pptMatch.status}`} title={pptMatch.filePath}>
+            {pptMatch.message}
+          </div>
+          {(pptMatch.options?.length ?? 0) > 1 && (
+            <div className="song-ppt-choice closing-ppt-choice">
+              <select
+                value={pptMatch.filePath ?? ''}
+                onChange={(event) => onPptMatchSelect(event.target.value)}
+              >
+                <option value="" disabled>사용할 PPT를 선택해주세요.</option>
+                {pptMatch.options?.map((option) => (
+                  <option key={option.filePath} value={option.filePath}>{option.label}</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

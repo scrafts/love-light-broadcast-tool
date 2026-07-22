@@ -8,9 +8,13 @@ interface SongListProps {
     status: 'matching' | 'matched' | 'missing' | 'ambiguous';
     filePath?: string;
     message: string;
+    options?: Array<{ filePath: string; label: string }>;
   }>;
   forcedNonHymnSongs: boolean[];
+  openingPptIndex: number | null;
   onSongChange: (index: number, value: string) => void;
+  onPptMatchSelect: (index: number, filePath: string) => void;
+  onOpenMatchedPowerPoint: (index: number) => void;
   onForceNonHymnChange: (index: number, value: boolean) => void;
   onAddSong: (index?: number) => void;
   onRemoveSong: (index: number) => void;
@@ -21,7 +25,10 @@ export const SongList: React.FC<SongListProps> = ({
   pptFolderPath,
   pptMatches,
   forcedNonHymnSongs,
+  openingPptIndex,
   onSongChange,
+  onPptMatchSelect,
+  onOpenMatchedPowerPoint,
   onForceNonHymnChange,
   onAddSong,
   onRemoveSong
@@ -72,6 +79,8 @@ export const SongList: React.FC<SongListProps> = ({
           const hasHymnCandidate = Boolean(hymnMatch || hymnTitleByNumber);
           const canForceNonHymn = Boolean(hymnMatch);
           const showDropdown = !isForcedNonHymn && hymnMatch && hymnMatch.numbers.length > 1 && !song.includes('(새찬송가');
+          const pptMatch = pptMatches[idx];
+          const hasMultiplePptOptions = (pptMatch?.options?.length ?? 0) > 1;
 
           return (
             <div key={idx} className="mb-4">
@@ -108,6 +117,16 @@ export const SongList: React.FC<SongListProps> = ({
                     style={{ padding: '0 10px', minWidth: '86px', height: '40px', fontSize: '12px', whiteSpace: 'nowrap' }}
                   >
                     {isForcedNonHymn ? '찬송가 사용' : '찬송가 제외'}
+                  </button>
+                )}
+                {pptMatch?.status === 'matched' && pptMatch.filePath && (
+                  <button
+                    onClick={() => onOpenMatchedPowerPoint(idx)}
+                    className="btn btn-secondary song-row-ppt-open"
+                    disabled={openingPptIndex === idx}
+                    title={pptMatch.filePath}
+                  >
+                    {openingPptIndex === idx ? '여는 중' : 'PPT 열기'}
                   </button>
                 )}
                 <button
@@ -147,8 +166,21 @@ export const SongList: React.FC<SongListProps> = ({
                 </div>
               )}
               {trimmed && (
-                <div className={`song-ppt-match song-ppt-match-${pptMatches[idx]?.status ?? 'missing'}`} title={pptMatches[idx]?.filePath}>
-                  {pptMatches[idx]?.message || (pptFolderPath ? 'PPT 찾는 중...' : '찬양 PPT 폴더를 선택해주세요.')}
+                <div className={`song-ppt-match song-ppt-match-${pptMatch?.status ?? 'missing'}`} title={pptMatch?.filePath}>
+                  {pptMatch?.message || (pptFolderPath ? 'PPT 찾는 중...' : '찬양 PPT 폴더를 선택해주세요.')}
+                </div>
+              )}
+              {trimmed && hasMultiplePptOptions && (
+                <div className="song-ppt-choice">
+                  <select
+                    value={pptMatch?.filePath ?? ''}
+                    onChange={(event) => onPptMatchSelect(idx, event.target.value)}
+                  >
+                    <option value="" disabled>사용할 PPT를 선택해주세요.</option>
+                    {pptMatch?.options?.map((option) => (
+                      <option key={option.filePath} value={option.filePath}>{option.label}</option>
+                    ))}
+                  </select>
                 </div>
               )}
             </div>

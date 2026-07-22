@@ -204,6 +204,25 @@ const registerPowerPointHandlers = () => {
     ipcMain.handle('powerpoint:select-folder', selectPowerPointFolder);
     ipcMain.handle('powerpoint:select-file', selectPowerPointFile);
 
+    ipcMain.handle('powerpoint:open-file', async (_event, filePath: string) => {
+        if (typeof filePath !== 'string' || !path.isAbsolute(filePath) || !isPowerPointFile(filePath)) {
+            return { success: false, message: '올바른 PowerPoint 파일만 열 수 있습니다.' };
+        }
+
+        try {
+            await fs.access(filePath);
+            const openError = await shell.openPath(filePath);
+            return openError
+                ? { success: false, message: openError }
+                : { success: true, message: '', outputPath: filePath };
+        } catch (error) {
+            return {
+                success: false,
+                message: error instanceof Error ? error.message : '찬양 PPT를 열지 못했습니다.',
+            };
+        }
+    });
+
     ipcMain.handle('powerpoint:open-worship', async (_event, worshipType: string) => {
         const worshipDeckTitle = getWorshipDeckTitle(worshipType ?? '');
         if (!worshipDeckTitle) {
@@ -271,6 +290,10 @@ const registerPowerPointHandlers = () => {
                     return {
                         status: 'ambiguous',
                         message: `같은 제목의 PPT가 ${matchedPaths.length}개 있습니다.`,
+                        options: matchedPaths.map((filePath) => ({
+                            filePath,
+                            label: path.relative(folderPath, filePath),
+                        })),
                     };
                 }
 

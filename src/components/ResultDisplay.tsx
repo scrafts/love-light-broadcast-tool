@@ -97,7 +97,15 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
 
   const isWednesdayWorship = worshipType.includes('수요');
   const isFridayWorship = worshipType.includes('금요');
+  const isSundayWorship = worshipType.includes('주일');
   const defaultWorshipTime = isWednesdayWorship ? '20:00' : isFridayWorship ? '21:00' : '11:30';
+  const worshipPptButtonLabel = isWednesdayWorship
+    ? '수요 PPT 열기'
+    : isFridayWorship
+      ? '금요 PPT 열기'
+      : isSundayWorship
+        ? '주일 PPT 열기'
+        : '예배 PPT 열기';
   const effectiveWorshipTime = customWorshipTime || defaultWorshipTime;
   const [worshipHour, worshipMinute] = effectiveWorshipTime.split(':').map(Number);
   const adjustedNow = new Date(now.getTime() + clockOffsetMilliseconds);
@@ -266,8 +274,9 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
                   onClick={onOpenWorshipPowerPoint}
                   className="btn btn-secondary"
                   disabled={isOpeningWorshipPowerPoint}
+                  title={`${worshipType} 생방송자막 PPT 열기`}
                 >
-                  {isOpeningWorshipPowerPoint ? '여는 중...' : '예배 PPT 열기'}
+                  {isOpeningWorshipPowerPoint ? '여는 중...' : worshipPptButtonLabel}
                 </button>
                 <button
                   onClick={onOpenSongPowerPoint}
