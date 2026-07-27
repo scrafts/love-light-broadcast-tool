@@ -1,10 +1,11 @@
 Option Explicit
 On Error Resume Next
 
-Dim ppt, target, args
+Dim ppt, target, args, shouldQuitPowerPoint
 Set ppt = Nothing
 Set target = Nothing
 Set args = WScript.Arguments
+shouldQuitPowerPoint = False
 
 Sub QuitWithError(stage)
     Dim errorNumber
@@ -15,7 +16,7 @@ Sub QuitWithError(stage)
         target.Saved = True
         target.Close
     End If
-    If Not (ppt Is Nothing) Then
+    If Not (ppt Is Nothing) And shouldQuitPowerPoint Then
         ppt.Quit
     End If
 
@@ -53,6 +54,8 @@ End If
 
 Set ppt = CreateObject("PowerPoint.Application")
 CheckError "CREATE_POWERPOINT"
+shouldQuitPowerPoint = (ppt.Presentations.Count = 0)
+CheckError "READ_OPEN_PRESENTATIONS"
 ppt.Visible = True
 
 Set target = ppt.Presentations.Open(targetPath, False, False, False)
@@ -141,7 +144,9 @@ target.Save
 CheckError "SAVE_RESULT"
 target.Close
 Set target = Nothing
-ppt.Quit
+If shouldQuitPowerPoint Then
+    ppt.Quit
+End If
 Set ppt = Nothing
 
 WScript.StdOut.WriteLine "__LLBT_OK__"
