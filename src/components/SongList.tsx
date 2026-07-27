@@ -74,12 +74,19 @@ export const SongList: React.FC<SongListProps> = ({
         {songs.map((song, idx) => {
           const trimmed = song.trim();
           const isForcedNonHymn = forcedNonHymnSongs[idx] ?? false;
+          const songParts = splitCombinedSongTitles(song);
+          const numericHymnPreviews = songParts.flatMap((songPart) => {
+            if (!/^\d+$/.test(songPart)) return [];
+
+            const title = getHymnTitleByNumber(songPart);
+            return title ? [{ number: Number(songPart), title }] : [];
+          });
+          const showCombinedHymnPreview = numericHymnPreviews.length >= 2;
           const hymnTitleByNumber = getHymnTitleByNumber(trimmed);
           const hymnMatch = findHymnByTitle(trimmed);
           const hasHymnCandidate = Boolean(hymnMatch || hymnTitleByNumber);
           const canForceNonHymn = Boolean(hymnMatch);
           const showDropdown = !isForcedNonHymn && hymnMatch && hymnMatch.numbers.length > 1 && !song.includes('(새찬송가');
-          const songParts = splitCombinedSongTitles(song);
           const songPptMatches = pptMatches[idx] ?? [];
 
           return (
@@ -95,7 +102,7 @@ export const SongList: React.FC<SongListProps> = ({
                   placeholder="찬양 제목 또는 번호"
                   style={{ flex: 1 }}
                 />
-                {!isForcedNonHymn && hasHymnCandidate && (
+                {!isForcedNonHymn && hasHymnCandidate && !showCombinedHymnPreview && (
                   <span style={{
                     fontStyle: 'italic',
                     color: '#94a3b8',
@@ -136,6 +143,15 @@ export const SongList: React.FC<SongListProps> = ({
                   ✕
                 </button>
               </div>
+              {!isForcedNonHymn && showCombinedHymnPreview && (
+                <div className="combined-hymn-preview">
+                  {numericHymnPreviews.map((hymn, hymnIndex) => (
+                    <div key={`${hymn.number}-${hymnIndex}`} className="combined-hymn-preview-item">
+                      {hymnIndex + 1}. 새찬송가 {hymn.number}장 · {hymn.title}
+                    </div>
+                  ))}
+                </div>
+              )}
               {showDropdown && (
                 <div style={{ marginTop: '8px', paddingLeft: '30px' }}>
                   <select
