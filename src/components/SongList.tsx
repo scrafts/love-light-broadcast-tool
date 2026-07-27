@@ -155,45 +155,51 @@ export const SongList: React.FC<SongListProps> = ({
                   </select>
                 </div>
               )}
-              {trimmed && songParts.map((songPart, partIndex) => {
-                const pptMatch = songPptMatches[partIndex];
-                const hasMultiplePptOptions = (pptMatch?.options?.length ?? 0) > 1;
-                const openingKey = `${idx}:${partIndex}`;
+              {trimmed && (
+                <div className={`song-ppt-results ${songParts.length > 1 ? 'song-ppt-results-combined' : ''}`}>
+                  {songParts.map((songPart, partIndex) => {
+                    const pptMatch = songPptMatches[partIndex];
+                    const hasMultiplePptOptions = (pptMatch?.options?.length ?? 0) > 1;
+                    const openingKey = `${idx}:${partIndex}`;
+                    const resultText = pptMatch?.message
+                      || (pptFolderPath ? 'PPT 찾는 중...' : '찬양 PPT 폴더를 선택해주세요.');
+                    const numberedResultText = songParts.length > 1
+                      ? `${partIndex + 1}. ${resultText}`
+                      : resultText;
 
-                return (
-                  <div key={`${songPart}-${partIndex}`} className="song-ppt-part">
-                    <div className="song-ppt-result-row">
-                      <div className={`song-ppt-match song-ppt-match-${pptMatch?.status ?? 'missing'}`} title={pptMatch?.filePath}>
-                        {songParts.length > 1 && <strong>{partIndex + 1}. {songPart}: </strong>}
-                        {pptMatch?.message || (pptFolderPath ? 'PPT 찾는 중...' : '찬양 PPT 폴더를 선택해주세요.')}
+                    return (
+                      <div key={`${songPart}-${partIndex}`} className="song-ppt-part">
+                        <div className={`song-ppt-match song-ppt-match-${pptMatch?.status ?? 'missing'}`}>
+                          {pptMatch?.status === 'matched' && pptMatch.filePath ? (
+                            <button
+                              type="button"
+                              className="song-ppt-link"
+                              onClick={() => onOpenMatchedPowerPoint(idx, partIndex)}
+                              disabled={openingPptKey === openingKey}
+                              title={pptMatch.filePath}
+                            >
+                              {openingPptKey === openingKey ? '여는 중...' : numberedResultText}
+                            </button>
+                          ) : numberedResultText}
+                        </div>
+                        {hasMultiplePptOptions && (
+                          <div className="song-ppt-choice">
+                            <select
+                              value={pptMatch?.filePath ?? ''}
+                              onChange={(event) => onPptMatchSelect(idx, partIndex, event.target.value)}
+                            >
+                              <option value="" disabled>사용할 PPT를 선택해주세요.</option>
+                              {pptMatch?.options?.map((option) => (
+                                <option key={option.filePath} value={option.filePath}>{option.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                       </div>
-                      {pptMatch?.status === 'matched' && pptMatch.filePath && (
-                        <button
-                          onClick={() => onOpenMatchedPowerPoint(idx, partIndex)}
-                          className="btn btn-secondary song-row-ppt-open"
-                          disabled={openingPptKey === openingKey}
-                          title={pptMatch.filePath}
-                        >
-                          {openingPptKey === openingKey ? '여는 중' : 'PPT 열기'}
-                        </button>
-                      )}
-                    </div>
-                    {hasMultiplePptOptions && (
-                      <div className="song-ppt-choice">
-                        <select
-                          value={pptMatch?.filePath ?? ''}
-                          onChange={(event) => onPptMatchSelect(idx, partIndex, event.target.value)}
-                        >
-                          <option value="" disabled>사용할 PPT를 선택해주세요.</option>
-                          {pptMatch?.options?.map((option) => (
-                            <option key={option.filePath} value={option.filePath}>{option.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}

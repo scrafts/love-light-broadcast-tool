@@ -310,29 +310,56 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   color: #b45309;
 }
 
-.song-ppt-part + .song-ppt-part {
-  margin-top: 4px;
+.song-ppt-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 14px;
+  margin-top: 6px;
+  padding-right: 48px;
+  padding-left: 30px;
 }
 
-.song-ppt-result-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.song-ppt-results-combined {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.song-ppt-result-row .song-ppt-match {
-  flex: 1;
+.song-ppt-part,
+.song-ppt-match {
   min-width: 0;
 }
 
-.song-ppt-result-row .song-row-ppt-open {
-  margin-top: 6px;
-  margin-right: 48px;
+.song-ppt-results .song-ppt-match {
+  margin-top: 0;
+  padding-left: 0;
+}
+
+.song-ppt-link {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.song-ppt-link:hover {
+  color: #166534;
+}
+
+.song-ppt-link:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .song-ppt-choice {
   margin-top: 6px;
-  padding-left: 30px;
 }
 
 .song-ppt-choice select {
@@ -346,20 +373,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .closing-ppt-choice {
   padding-left: 0;
-}
-
-.song-row-ppt-open {
-  flex: 0 0 auto;
-  min-width: 68px;
-  height: 40px;
-  padding: 0 9px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.song-row-ppt-open:disabled {
-  cursor: wait;
-  opacity: 0.65;
 }
 
 .closing-ppt-match {
