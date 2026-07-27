@@ -43,10 +43,22 @@ const normalizePowerPointTitle = (value: string) => value
     .toLocaleLowerCase('ko-KR')
     .replace(/[^0-9a-z가-힣]/g, '');
 
+const removeTrailingParenthetical = (value: string) => value
+    .normalize('NFKC')
+    .replace(/\s*\(.*\)\s*$/, '')
+    .trim();
+
+const removeHymnNumber = (value: string) => value.replace(/^\s*\d+\s*장\s*/, '').trim();
+
 const getPowerPointTitleAliases = (filePath: string) => {
     const title = path.parse(filePath).name;
-    const titleWithoutHymnNumber = title.replace(/^\s*\d+\s*장\s*/, '').trim();
-    return [...new Set([title, titleWithoutHymnNumber].map(normalizePowerPointTitle).filter(Boolean))];
+    const titleWithoutParenthetical = removeTrailingParenthetical(title);
+    return [...new Set([
+        title,
+        removeHymnNumber(title),
+        titleWithoutParenthetical,
+        removeHymnNumber(titleWithoutParenthetical),
+    ].map(normalizePowerPointTitle).filter(Boolean))];
 };
 
 const getWorshipDeckTitle = (worshipType: string) => {
@@ -277,7 +289,13 @@ const registerPowerPointHandlers = () => {
                 const candidates = Array.isArray(song.candidates) ? song.candidates : [];
                 const matchedPaths = [...new Set(candidates.flatMap((candidate) => (
                     filesByTitle.get(normalizePowerPointTitle(candidate)) ?? []
-                )))];
+                )))].sort((left, right) => (
+                    path.relative(folderPath, left).localeCompare(
+                        path.relative(folderPath, right),
+                        'ko-KR',
+                        { numeric: true },
+                    )
+                ));
 
                 if (matchedPaths.length === 1) {
                     return {
@@ -287,10 +305,13 @@ const registerPowerPointHandlers = () => {
                     };
                 }
                 if (matchedPaths.length > 1) {
+                    const visibleMatches = matchedPaths.slice(0, 2);
                     return {
                         status: 'ambiguous',
-                        message: `같은 제목의 PPT가 ${matchedPaths.length}개 있습니다.`,
-                        options: matchedPaths.map((filePath) => ({
+                        message: matchedPaths.length > 2
+                            ? `같은 제목의 PPT가 ${matchedPaths.length}개 있습니다. 앞의 2개를 표시합니다.`
+                            : `같은 제목의 PPT가 ${matchedPaths.length}개 있습니다.`,
+                        options: visibleMatches.map((filePath) => ({
                             filePath,
                             label: path.relative(folderPath, filePath),
                         })),
