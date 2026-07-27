@@ -60,6 +60,13 @@ export const formatSongTitle = (title: string, options: FormatSongTitleOptions =
 
   if (options.forceNonHymn) return title;
 
+  const combinedTitles = splitCombinedSongTitles(trimmedTitle);
+  if (combinedTitles.length > 1) {
+    return combinedTitles
+      .map(combinedTitle => formatSongTitle(combinedTitle, options))
+      .join(' + ');
+  }
+
   // 이미 변환되었거나 포맷팅된 경우 건너뜀
   if (trimmedTitle.includes('(새찬송가')) return title;
 
