@@ -2,6 +2,12 @@ import { HYMN_DATA } from '../data/hymnData';
 
 export const getWeekday = (date: Date) => date.getDay(); // 0:Sun, 1:Mon, ..., 6:Sat
 
+export const splitCombinedSongTitles = (value: string): string[] => value
+  .split(/\s*\+\s*/)
+  .map(part => part.trim())
+  .filter(Boolean)
+  .slice(0, 3);
+
 // YYYY.MM.DD 포맷
 export const formatDate = (date: Date): string => {
   const yyyy = date.getFullYear();

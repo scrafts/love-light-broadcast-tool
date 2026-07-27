@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BIBLE_STRUCTURE } from './data/bibleData';
 import { CHURCH_NAME_KO, CHURCH_NAME_EN, FRIDAY_NOTICE } from './constants';
-import { getWeekday, formatDate, formatSongTitle, formatClosingSong, getHymnTitleByNumber, findHymnByTitle } from './utils';
+import { getWeekday, formatDate, formatSongTitle, formatClosingSong, getHymnTitleByNumber, findHymnByTitle, splitCombinedSongTitles } from './utils';
 
 // Components
 import { WorshipInfo } from './components/WorshipInfo';
@@ -106,12 +106,12 @@ export default function App() {
     const [songs, setSongs] = useState<string[]>(['']);
     const [forcedNonHymnSongs, setForcedNonHymnSongs] = useState<boolean[]>([false]);
     const [pptFolderPath, setPptFolderPath] = useState(() => localStorage.getItem('songPptFolderPath') ?? '');
-    const [pptMatches, setPptMatches] = useState<PptMatch[]>([]);
+    const [pptMatches, setPptMatches] = useState<PptMatch[][]>([]);
     const [closingPptMatch, setClosingPptMatch] = useState<PptMatch | null>(null);
     const [pptStatus, setPptStatus] = useState('');
     const [isOpeningPowerPoint, setIsOpeningPowerPoint] = useState(false);
     const [isOpeningWorshipPowerPoint, setIsOpeningWorshipPowerPoint] = useState(false);
-    const [openingSongPptIndex, setOpeningSongPptIndex] = useState<number | null>(null);
+    const [openingSongPptKey, setOpeningSongPptKey] = useState<string | null>(null);
     const matchedPptSignaturesRef = useRef<string[]>([]);
     const matchedClosingPptSignatureRef = useRef('');
 
@@ -155,13 +155,15 @@ export default function App() {
 
     useEffect(() => {
         const lookups = getPowerPointLookups();
-        const signatures = lookups.map((lookup) => `${pptFolderPath}|${lookup.candidates.join('\u0001')}`);
+        const signatures = lookups.map((songLookups) => `${pptFolderPath}|${songLookups
+            .map((lookup) => lookup.candidates.join('\u0001'))
+            .join('\u0002')}`);
 
         if (!pptFolderPath || !window.electronAPI) {
-            setPptMatches(songs.map((song) => ({
+            setPptMatches(songs.map((song, songIndex) => lookups[songIndex].map(() => ({
                 status: 'missing',
                 message: song.trim() ? '찬양 PPT 폴더를 선택해주세요.' : '',
-            })));
+            }))));
             matchedPptSignaturesRef.current = signatures;
             return;
         }
@@ -177,23 +179,28 @@ export default function App() {
         });
 
         setPptMatches((previousMatches) => songs.map((song, index) => {
-            if (!song.trim()) return { status: 'missing', message: '' };
-            if (changedIndexes.includes(index)) return { status: 'matching', message: 'PPT 찾는 중...' };
-            return previousMatches[index] ?? { status: 'matching', message: 'PPT 찾는 중...' };
+            if (!song.trim()) return [];
+            if (changedIndexes.includes(index)) {
+                return lookups[index].map(() => ({ status: 'matching', message: 'PPT 찾는 중...' }));
+            }
+            return previousMatches[index]
+                ?? lookups[index].map(() => ({ status: 'matching', message: 'PPT 찾는 중...' }));
         }));
         if (changedIndexes.length === 0) return;
 
         let cancelled = false;
         const timeoutId = window.setTimeout(async () => {
+            const requestedLookups = changedIndexes.flatMap((index) => lookups[index]);
             const matches = await window.electronAPI?.findSongPowerPoints({
                 folderPath: pptFolderPath,
-                songs: changedIndexes.map((index) => lookups[index]),
+                songs: requestedLookups,
             });
             if (!cancelled && matches) {
                 setPptMatches((previousMatches) => {
                     const nextMatches = [...previousMatches];
-                    changedIndexes.forEach((songIndex, resultIndex) => {
-                        nextMatches[songIndex] = matches[resultIndex];
+                    let resultIndex = 0;
+                    changedIndexes.forEach((songIndex) => {
+                        nextMatches[songIndex] = lookups[songIndex].map(() => matches[resultIndex++]);
                         matchedPptSignaturesRef.current[songIndex] = signatures[songIndex];
                     });
                     return nextMatches;
@@ -257,9 +264,13 @@ export default function App() {
         setForcedNonHymnSongs(newForced);
     };
 
-    const handlePptMatchSelect = (index: number, filePath: string) => {
-        setPptMatches((previousMatches) => previousMatches.map((match, matchIndex) => (
-            matchIndex === index ? applyPptSelection(match, filePath) : match
+    const handlePptMatchSelect = (songIndex: number, partIndex: number, filePath: string) => {
+        setPptMatches((previousMatches) => previousMatches.map((songMatches, matchSongIndex) => (
+            matchSongIndex === songIndex
+                ? songMatches.map((match, matchPartIndex) => (
+                    matchPartIndex === partIndex ? applyPptSelection(match, filePath) : match
+                ))
+                : songMatches
         )));
     };
 
@@ -269,11 +280,12 @@ export default function App() {
         ));
     };
 
-    const handleOpenMatchedSongPowerPoint = async (index: number) => {
-        const filePath = pptMatches[index]?.filePath;
+    const handleOpenMatchedSongPowerPoint = async (songIndex: number, partIndex: number) => {
+        const filePath = pptMatches[songIndex]?.[partIndex]?.filePath;
         if (!filePath || !window.electronAPI) return;
 
-        setOpeningSongPptIndex(index);
+        const openingKey = `${songIndex}:${partIndex}`;
+        setOpeningSongPptKey(openingKey);
         setPptStatus('');
 
         try {
@@ -282,7 +294,7 @@ export default function App() {
         } catch (error) {
             setPptStatus(error instanceof Error ? error.message : '찬양 PPT를 열지 못했습니다.');
         } finally {
-            setOpeningSongPptIndex(null);
+            setOpeningSongPptKey(null);
         }
     };
 
@@ -312,7 +324,9 @@ export default function App() {
     };
 
     const getPowerPointLookups = () => songs.map((song, index) => (
-        getPowerPointLookup(song, forcedNonHymnSongs[index] ?? false)
+        splitCombinedSongTitles(song).map((songPart) => (
+            getPowerPointLookup(songPart, forcedNonHymnSongs[index] ?? false)
+        ))
     ));
 
     const handleOpenWorshipPowerPoint = async () => {
@@ -361,27 +375,43 @@ export default function App() {
 
             const shouldReplaceClosing = isFridayOrSunday && !isLovePraiseTeam && Boolean(closingSong.trim());
             const openingLookups = getPowerPointLookups();
+            const openingLookupEntries = openingLookups.flatMap((songLookups, songIndex) => (
+                songLookups.map((lookup, partIndex) => ({ lookup, songIndex, partIndex }))
+            ));
             const allLookups = shouldReplaceClosing
-                ? [...openingLookups, getPowerPointLookup(closingSong, isClosingSongForcedNonHymn)]
-                : openingLookups;
+                ? [
+                    ...openingLookupEntries.map(({ lookup }) => lookup),
+                    getPowerPointLookup(closingSong, isClosingSongForcedNonHymn),
+                ]
+                : openingLookupEntries.map(({ lookup }) => lookup);
             const allMatches = await window.electronAPI.findSongPowerPoints({
                 folderPath,
                 songs: allLookups,
             });
-            const matches = allMatches
-                .slice(0, openingLookups.length)
-                .map((match, index) => applyPptSelection(match, pptMatches[index]?.filePath));
-            const rawClosingMatch = shouldReplaceClosing ? allMatches[openingLookups.length] : null;
+            const matches = songs.map((_, songIndex) => (
+                openingLookups[songIndex].map(() => null as PptMatch | null)
+            ));
+            openingLookupEntries.forEach(({ songIndex, partIndex }, resultIndex) => {
+                matches[songIndex][partIndex] = applyPptSelection(
+                    allMatches[resultIndex],
+                    pptMatches[songIndex]?.[partIndex]?.filePath,
+                );
+            });
+            const resolvedMatches = matches.map((songMatches) => (
+                songMatches.filter((match): match is PptMatch => Boolean(match))
+            ));
+            const rawClosingMatch = shouldReplaceClosing ? allMatches[openingLookupEntries.length] : null;
             const finalClosingMatch = rawClosingMatch
                 ? applyPptSelection(rawClosingMatch, closingPptMatch?.filePath)
                 : null;
-            setPptMatches(matches);
+            setPptMatches(resolvedMatches);
             setClosingPptMatch(finalClosingMatch);
 
-            const matchedOpeningPaths = matches
-                .map((match, index) => (
-                    songs[index].trim() && match.status === 'matched' ? match.filePath : undefined
-                ))
+            const matchedOpeningPaths = openingLookupEntries
+                .map(({ songIndex, partIndex }) => {
+                    const match = resolvedMatches[songIndex]?.[partIndex];
+                    return match?.status === 'matched' ? match.filePath : undefined;
+                })
                 .filter((filePath): filePath is string => Boolean(filePath));
             const matchedClosingPath = finalClosingMatch?.status === 'matched'
                 ? finalClosingMatch.filePath
@@ -497,7 +527,7 @@ export default function App() {
                         pptFolderPath={pptFolderPath}
                         pptMatches={pptMatches}
                         forcedNonHymnSongs={forcedNonHymnSongs}
-                        openingPptIndex={openingSongPptIndex}
+                        openingPptKey={openingSongPptKey}
                         onSongChange={handleSongChange}
                         onPptMatchSelect={handlePptMatchSelect}
                         onOpenMatchedPowerPoint={handleOpenMatchedSongPowerPoint}

@@ -310,6 +310,26 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   color: #b45309;
 }
 
+.song-ppt-part + .song-ppt-part {
+  margin-top: 4px;
+}
+
+.song-ppt-result-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.song-ppt-result-row .song-ppt-match {
+  flex: 1;
+  min-width: 0;
+}
+
+.song-ppt-result-row .song-row-ppt-open {
+  margin-top: 6px;
+  margin-right: 48px;
+}
+
 .song-ppt-choice {
   margin-top: 6px;
   padding-left: 30px;
