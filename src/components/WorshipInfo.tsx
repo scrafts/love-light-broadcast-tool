@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BIBLE_STRUCTURE } from '../data/bibleData';
 import { canProceedToNextField, getDropdownItems, getValidBookName, shouldShowDropdown } from '../data/bibleSearch';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface Passage {
   book: string;
@@ -230,8 +231,7 @@ export const WorshipInfo: React.FC<WorshipInfoProps> = ({
   };
 
   return (
-    <section className="glass-card">
-      <h2 className="section-title">예배 정보</h2>
+    <CollapsibleSection title="예배 정보">
 
       <div className="input-group">
         <label className="input-label">말씀 제목</label>
@@ -387,6 +387,6 @@ export const WorshipInfo: React.FC<WorshipInfoProps> = ({
         </div>
       </div>
       )}
-    </section>
+    </CollapsibleSection>
   );
 };

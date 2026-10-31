@@ -2,7 +2,9 @@ import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import * as path from 'path';
 import * as fs from 'fs/promises';
-import { spawn } from 'child_process';
+import { runPowerPointMerge } from './powerpoint-merge';
+import { runPowerPointControl, validatePowerPointControlRequest } from './powerpoint-control';
+import { startPowerPointWatcher } from './powerpoint-watch';
 
 let mainWindow: BrowserWindow | null = null;
 let isCheckingForUpdate = false;
@@ -15,7 +17,7 @@ const powerPointExtensions = new Set(['.ppt', '.pptx', '.pptm']);
 autoUpdater.autoDownload = false;
 
 type PowerPointMergeRequest = {
-    sourcePaths: string[];
+    sourcePaths: Array<string | null>;
     folderPath: string;
     worshipType: string;
     basePath?: string;
@@ -139,80 +141,50 @@ const findDesktopWorshipDecks = async (normalizedTitle: string) => {
     return [...new Set(matches.map((filePath) => path.resolve(filePath)))];
 };
 
-const powerPointMergeErrors: Record<string, string> = {
-    INVALID_ARGUMENTS: 'PowerPoint 병합에 필요한 파일 정보가 올바르지 않습니다.',
-    CREATE_POWERPOINT: 'Microsoft PowerPoint를 실행하지 못했습니다.',
-    OPEN_BASE: '임시 예배 PPT를 열지 못했습니다. 파일이 열려 있다면 닫고 다시 시도해주세요.',
-    READ_SECTIONS: '예배 PPT의 구역 정보를 읽지 못했습니다.',
-    NO_SONG_SECTIONS: '예배 PPT에서 숫자로 된 찬양 구역을 찾지 못했습니다.',
-    DELETE_SECTIONS: '기존 찬양 구역을 정리하지 못했습니다.',
-    DELETE_SLIDES: '기존 찬양 슬라이드를 삭제하지 못했습니다.',
-    INSERT_SLIDES: '찬양 슬라이드를 가져오지 못했습니다.',
-    MISSING_CLOSING_SECTION: '예배 PPT에서 후반부 찬양 구역을 찾지 못했습니다.',
-    REBUILD_SECTIONS: '예배 PPT의 구역을 다시 구성하지 못했습니다.',
-    SAVE_RESULT: '수정한 임시 예배 PPT를 저장하지 못했습니다.',
-};
-
 const getPowerPointMergeScriptPath = () => (
     app.isPackaged
         ? path.join(process.resourcesPath, 'powerpoint-merge.vbs')
         : path.join(app.getAppPath(), 'electron', 'powerpoint-merge.vbs')
 );
 
-const runPowerPointMerge = (
-    sourcePaths: string[],
-    basePath: string,
-    closingSectionName?: string,
-    closingSourcePath?: string,
-) => new Promise<void>((resolve, reject) => {
-    const child = spawn('cscript.exe', [
-        '//Nologo',
-        getPowerPointMergeScriptPath(),
-        basePath,
-        String(sourcePaths.length),
-        ...sourcePaths,
-        closingSectionName ?? '',
-        closingSourcePath ?? '',
-    ], { windowsHide: true });
-
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-        stdout += chunk;
-    });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk) => {
-        stderr += chunk;
-    });
-    child.on('error', (error: NodeJS.ErrnoException) => {
-        const message = error.code === 'EPERM'
-            ? 'Windows 보안 프로그램이 PowerPoint 자동화를 차단했습니다.'
-            : 'PowerPoint 자동화 프로그램을 실행하지 못했습니다.';
-        reject(new Error(message));
-    });
-    child.on('close', (code) => {
-        if (code === 0) {
-            resolve();
-            return;
-        }
-
-        const markerLine = stdout
-            .split(/\r?\n/)
-            .find((line) => line.startsWith('__LLBT_ERROR__'));
-        const errorCode = markerLine
-            ?.slice('__LLBT_ERROR__'.length)
-            .split('|')[0]
-            .trim();
-        reject(new Error(
-            (errorCode && powerPointMergeErrors[errorCode])
-            || stderr.trim()
-            || 'PowerPoint 슬라이드 합치기에 실패했습니다.'
-        ));
-    });
-});
-
 const registerPowerPointHandlers = () => {
+    let stopWatching: (() => void) | null = null;
+    const stopWatcher = () => { stopWatching?.(); stopWatching = null; };
+    app.once('before-quit', stopWatcher);
+    ipcMain.handle('powerpoint:watch', (_event, filePath: string | null) => {
+        stopWatcher();
+        if (filePath === null) return { success: true, message: '' };
+        try {
+            validatePowerPointControlRequest({ filePath, action: 'status' });
+            const scriptPath = app.isPackaged ? path.join(process.resourcesPath, 'powerpoint-watch.ps1')
+                : path.join(app.getAppPath(), 'electron', 'powerpoint-watch.ps1');
+            stopWatching = startPowerPointWatcher(filePath, scriptPath,
+                (position) => mainWindow?.webContents.send('powerpoint:position', position),
+                () => mainWindow?.webContents.send('powerpoint:position', { filePath, error: 'WATCH_FAILED' }));
+            return { success: true, message: '' };
+        } catch {
+            return { success: false, message: 'PPT 실시간 연결을 시작하지 못했습니다.' };
+        }
+    });
+    let isControllingPowerPoint = false;
+    ipcMain.handle('powerpoint:control', async (_event, value: unknown) => {
+        if (isControllingPowerPoint) {
+            return { success: false, message: 'PPT를 제어하는 중입니다. 잠시 후 다시 시도해주세요.' };
+        }
+        try {
+            const request = validatePowerPointControlRequest(value);
+            isControllingPowerPoint = true;
+            const scriptPath = app.isPackaged
+                ? path.join(process.resourcesPath, 'powerpoint-control.vbs')
+                : path.join(app.getAppPath(), 'electron', 'powerpoint-control.vbs');
+            const state = await runPowerPointControl(request, scriptPath);
+            return { success: true, message: '', state };
+        } catch (error) {
+            return { success: false, message: error instanceof Error ? error.message : 'PPT를 제어하지 못했습니다.' };
+        } finally {
+            isControllingPowerPoint = false;
+        }
+    });
     ipcMain.handle('powerpoint:select-folder', selectPowerPointFolder);
     ipcMain.handle('powerpoint:select-file', selectPowerPointFile);
 
@@ -331,16 +303,14 @@ const registerPowerPointHandlers = () => {
 
     ipcMain.handle('powerpoint:merge-files', async (_event, request: PowerPointMergeRequest) => {
         const sourcePaths = Array.isArray(request?.sourcePaths) ? request.sourcePaths : [];
+        const availableSourcePaths = sourcePaths.filter((filePath): filePath is string => filePath !== null);
         const folderPath = request?.folderPath;
         const worshipType = request?.worshipType ?? '';
         const selectedBasePath = request?.basePath;
         const closingSourcePath = request?.closingSourcePath;
         const closingSectionName = request?.closingSectionName;
 
-        if (sourcePaths.length === 0 && !closingSourcePath) {
-            return { success: false, message: '열 수 있는 PPT가 없습니다.' };
-        }
-        if (!sourcePaths.every((filePath) => typeof filePath === 'string' && path.isAbsolute(filePath) && isPowerPointFile(filePath))) {
+        if (!availableSourcePaths.every((filePath) => typeof filePath === 'string' && path.isAbsolute(filePath) && isPowerPointFile(filePath))) {
             return { success: false, message: '올바른 PowerPoint 파일만 선택할 수 있습니다.' };
         }
         if (closingSourcePath && (!path.isAbsolute(closingSourcePath) || !isPowerPointFile(closingSourcePath))) {
@@ -368,7 +338,7 @@ const registerPowerPointHandlers = () => {
                 throw new Error('예배 기준 PPT를 직접 선택해주세요.');
             }
 
-            await Promise.all([...sourcePaths, basePath, ...(closingSourcePath ? [closingSourcePath] : [])].map((filePath) => fs.access(filePath)));
+            await Promise.all([...availableSourcePaths, basePath, ...(closingSourcePath ? [closingSourcePath] : [])].map((filePath) => fs.access(filePath)));
             const temporaryDirectory = path.join(app.getPath('temp'), 'love-light-broadcast-tool');
             const baseExtension = path.extname(basePath);
             const temporaryPath = path.join(
@@ -383,7 +353,7 @@ const registerPowerPointHandlers = () => {
                 throw new Error('예배 기준 PPT의 임시 복사본을 만들지 못했습니다.');
             }
 
-            await runPowerPointMerge(sourcePaths, temporaryPath, closingSectionName, closingSourcePath);
+            await runPowerPointMerge({ sourcePaths, basePath: temporaryPath, closingSectionName, closingSourcePath }, getPowerPointMergeScriptPath());
             const openError = await shell.openPath(temporaryPath);
             if (openError) throw new Error(openError);
 

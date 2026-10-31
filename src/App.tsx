@@ -8,6 +8,14 @@ import { WorshipInfo } from './components/WorshipInfo';
 import { SongList } from './components/SongList';
 import { ClosingInfo } from './components/ClosingInfo';
 import { ResultDisplay } from './components/ResultDisplay';
+import { WorshipProgress } from './components/WorshipProgress';
+import { FinalCheck } from './components/FinalCheck';
+
+const WORSHIP_TABS = [
+    ['preparation', '예배 준비'],
+    ['check', '최종점검'],
+    ['progress', '예배 진행'],
+] as const;
 
 type Passage = {
     book: string;
@@ -82,6 +90,8 @@ const getPowerPointLookup = (song: string, forceNonHymn: boolean) => {
 
 export default function App() {
     // --- State Management ---
+    const [activeTab, setActiveTab] = useState<typeof WORSHIP_TABS[number][0]>('preparation');
+    const [controlledPptPath, setControlledPptPath] = useState('');
 
     // 예배 정보
     const [title, setTitle] = useState('');
@@ -291,6 +301,7 @@ export default function App() {
         try {
             const result = await window.electronAPI.openPowerPointFile(filePath);
             setPptStatus(result.message);
+            if (result.success && result.outputPath) setControlledPptPath(result.outputPath);
         } catch (error) {
             setPptStatus(error instanceof Error ? error.message : '찬양 PPT를 열지 못했습니다.');
         } finally {
@@ -341,6 +352,7 @@ export default function App() {
         try {
             const result = await window.electronAPI.openWorshipPowerPoint(effectiveWorshipType);
             setPptStatus(result.message);
+            if (result.success && result.outputPath) setControlledPptPath(result.outputPath);
         } catch (error) {
             setPptStatus(error instanceof Error ? error.message : '예배 PPT를 열지 못했습니다.');
         } finally {
@@ -407,20 +419,28 @@ export default function App() {
             setPptMatches(resolvedMatches);
             setClosingPptMatch(finalClosingMatch);
 
-            const matchedOpeningPaths = openingLookupEntries
+            const missingNotices = openingLookupEntries.flatMap(({ lookup, songIndex, partIndex }) => {
+                const match = resolvedMatches[songIndex]?.[partIndex];
+                if (match?.status === 'matched') return [];
+                const reason = match?.status === 'ambiguous'
+                    ? '의 PPT가 여러 개라 사용할 파일을 정하지 못했습니다.' : '을 찾을 수 없습니다.';
+                return [`${songIndex + 1}번 곡 (${lookup.query})${reason}\n직접 만들어 주세요.`];
+            });
+            if (shouldReplaceClosing && finalClosingMatch?.status !== 'matched') {
+                const reason = finalClosingMatch?.status === 'ambiguous'
+                    ? '의 PPT가 여러 개라 사용할 파일을 정하지 못했습니다.' : '을 찾을 수 없습니다.';
+                missingNotices.push(`설교 후 찬양 (${closingSong.trim()})${reason}\n직접 만들어 주세요.`);
+            }
+            if (missingNotices.length > 0) window.alert(missingNotices.join('\n\n'));
+
+            const openingPaths = openingLookupEntries
                 .map(({ songIndex, partIndex }) => {
                     const match = resolvedMatches[songIndex]?.[partIndex];
-                    return match?.status === 'matched' ? match.filePath : undefined;
-                })
-                .filter((filePath): filePath is string => Boolean(filePath));
+                    return match?.status === 'matched' ? match.filePath ?? null : null;
+                });
             const matchedClosingPath = finalClosingMatch?.status === 'matched'
                 ? finalClosingMatch.filePath
                 : undefined;
-
-            if (matchedOpeningPaths.length === 0 && !matchedClosingPath) {
-                setPptStatus('열 수 있는 PPT가 없습니다.');
-                return;
-            }
 
             let basePath: string | undefined;
             if (worshipTypeSelection === '기타') {
@@ -432,14 +452,15 @@ export default function App() {
             }
 
             const result = await window.electronAPI.mergePowerPointFiles({
-                sourcePaths: matchedOpeningPaths,
+                sourcePaths: openingPaths,
                 folderPath,
                 worshipType: effectiveWorshipType,
                 basePath,
                 closingSourcePath: matchedClosingPath,
-                closingSectionName: matchedClosingPath ? (isFriday ? '찬송가' : '봉헌') : undefined,
+                closingSectionName: shouldReplaceClosing ? (isFriday ? '찬송가' : '봉헌') : undefined,
             });
             setPptStatus(result.message);
+            if (result.success && result.outputPath) setControlledPptPath(result.outputPath);
         } catch (error) {
             setPptStatus(error instanceof Error ? error.message : 'PPT를 만드는 중 오류가 발생했습니다.');
         } finally {
@@ -510,7 +531,27 @@ export default function App() {
 
     return (
         <div className="app-container">
-            <div className="flex flex-column gap-20 top-input-stack">
+            <nav className="worship-tabs" role="tablist" aria-label="예배 작업">
+                {WORSHIP_TABS.map(([tab, label], index) => (
+                    <button type="button" key={tab} id={`worship-tab-${tab}`} role="tab"
+                        aria-selected={activeTab === tab} aria-controls={`worship-panel-${tab}`}
+                        tabIndex={activeTab === tab ? 0 : -1}
+                        className={`worship-tab${activeTab === tab ? ' is-active' : ''}`}
+                        onClick={() => setActiveTab(tab)}
+                        onKeyDown={(event) => {
+                            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                            event.preventDefault();
+                            const nextIndex = event.key === 'Home' ? 0
+                                : event.key === 'End' ? WORSHIP_TABS.length - 1
+                                    : (index + (event.key === 'ArrowRight' ? 1 : -1) + WORSHIP_TABS.length) % WORSHIP_TABS.length;
+                            const nextTab = WORSHIP_TABS[nextIndex][0];
+                            setActiveTab(nextTab);
+                            document.getElementById(`worship-tab-${nextTab}`)?.focus();
+                        }}>{label}</button>
+                ))}
+            </nav>
+            <div id="worship-panel-preparation" role="tabpanel" aria-labelledby="worship-tab-preparation"
+                className="worship-panel flex flex-column gap-20 top-input-stack" hidden={activeTab !== 'preparation'}>
                 <WorshipInfo
                     title={title} setTitle={setTitle}
                     leaderSelection={leaderSelection} setLeaderSelection={setLeaderSelection}
@@ -566,6 +607,15 @@ export default function App() {
                         onOpenSongPowerPoint={handleOpenPowerPoint}
                     />
                 </div>
+            </div>
+            <div id="worship-panel-check" role="tabpanel" aria-labelledby="worship-tab-check"
+                className="worship-panel" hidden={activeTab !== 'check'}>
+                <FinalCheck isSunday={isSunday} isFriday={isFriday} />
+            </div>
+            <div id="worship-panel-progress" role="tabpanel" aria-labelledby="worship-tab-progress"
+                className="worship-panel" hidden={activeTab !== 'progress'}>
+                <WorshipProgress isActive={activeTab === 'progress'} filePath={controlledPptPath}
+                    onFilePathChange={setControlledPptPath} />
             </div>
         </div>
     );

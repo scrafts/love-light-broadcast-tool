@@ -1,5 +1,6 @@
 import React from 'react';
 import { getHymnTitleByNumber, findHymnByTitle } from '../utils';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface ClosingInfoProps {
   isFriday: boolean;
@@ -38,10 +39,7 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
   const canForceNonHymn = Boolean(hymnMatchFromTitle);
 
   return (
-    <section className="glass-card">
-      <h2 className="section-title">
-        {isFriday ? '찬양과 기도 (금요예배)' : '헌금 (주일예배)'}
-      </h2>
+    <CollapsibleSection title={isFriday ? '찬양과 기도 (금요예배)' : '헌금 (주일예배)'}>
       <div className="flex gap-2 items-center">
         <div className="relative" style={{ flex: 1 }}>
           <input
@@ -126,6 +124,6 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
           )}
         </>
       )}
-    </section>
+    </CollapsibleSection>
   );
 };

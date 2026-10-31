@@ -35,7 +35,7 @@ If args.Count < 4 Then
 End If
 
 Dim targetPath, openingSourceCount, closingNameIndex
-Dim closingSectionName, closingSourcePath, hasClosingReplacement
+Dim closingSectionName, closingSourcePath, hasClosingReplacement, hasClosingSlot, hasOpeningSources, sourceIndex
 targetPath = args(0)
 openingSourceCount = CInt(args(1))
 closingNameIndex = openingSourceCount + 2
@@ -47,10 +47,11 @@ End If
 closingSectionName = args(closingNameIndex)
 closingSourcePath = args(closingNameIndex + 1)
 hasClosingReplacement = (Len(closingSectionName) > 0 And Len(closingSourcePath) > 0)
-
-If openingSourceCount = 0 And Not hasClosingReplacement Then
-    QuitWithError "INVALID_ARGUMENTS"
-End If
+hasClosingSlot = (Len(closingSectionName) > 0)
+hasOpeningSources = False
+For sourceIndex = 0 To openingSourceCount - 1
+    If Len(args(sourceIndex + 2)) > 0 Then hasOpeningSources = True
+Next
 
 Set ppt = CreateObject("PowerPoint.Application")
 CheckError "CREATE_POWERPOINT"
@@ -84,7 +85,7 @@ For sectionIndex = 1 To totalSections
     End If
 Next
 
-If openingSourceCount > 0 And Not openingSectionFound Then
+If hasOpeningSources And Not openingSectionFound Then
     QuitWithError "NO_SONG_SECTIONS"
 End If
 If hasClosingReplacement And Not closingSectionFound Then
@@ -102,17 +103,18 @@ For slideIndex = totalSlides To 1 Step -1
 Next
 
 Dim maxFinalSections, finalNames(), finalCounts(), finalSectionCount
-Dim sourceIndex, insertedCount
+Dim insertedCount
 maxFinalSections = openingSourceCount + 1
 ReDim finalNames(maxFinalSections)
 ReDim finalCounts(maxFinalSections)
 finalSectionCount = 0
 
 For sourceIndex = 0 To openingSourceCount - 1
-    insertedCount = target.Slides.InsertFromFile(args(sourceIndex + 2), target.Slides.Count)
-    CheckError "INSERT_SLIDES"
-    If insertedCount <= 0 Then
-        QuitWithError "INSERT_SLIDES"
+    insertedCount = 0
+    If Len(args(sourceIndex + 2)) > 0 Then
+        insertedCount = target.Slides.InsertFromFile(args(sourceIndex + 2), target.Slides.Count)
+        CheckError "INSERT_SLIDES"
+        If insertedCount <= 0 Then QuitWithError "INSERT_SLIDES"
     End If
 
     finalSectionCount = finalSectionCount + 1
@@ -120,11 +122,12 @@ For sourceIndex = 0 To openingSourceCount - 1
     finalCounts(finalSectionCount) = insertedCount
 Next
 
-If hasClosingReplacement Then
-    insertedCount = target.Slides.InsertFromFile(closingSourcePath, target.Slides.Count)
-    CheckError "INSERT_SLIDES"
-    If insertedCount <= 0 Then
-        QuitWithError "INSERT_SLIDES"
+If hasClosingSlot Then
+    insertedCount = 0
+    If hasClosingReplacement Then
+        insertedCount = target.Slides.InsertFromFile(closingSourcePath, target.Slides.Count)
+        CheckError "INSERT_SLIDES"
+        If insertedCount <= 0 Then QuitWithError "INSERT_SLIDES"
     End If
 
     finalSectionCount = finalSectionCount + 1
@@ -132,12 +135,37 @@ If hasClosingReplacement Then
     finalCounts(finalSectionCount) = insertedCount
 End If
 
+' Keep the legacy no-slot request usable for manual preparation.
+If finalSectionCount = 0 Then
+    target.Slides.Add 1, 12
+    CheckError "INSERT_SLIDES"
+    finalSectionCount = 1
+    finalNames(1) = "1"
+    finalCounts(1) = 1
+End If
+
 Dim finalSectionStart, sectionResult
 finalSectionStart = 1
 For sectionIndex = 1 To finalSectionCount
-    sectionResult = target.SectionProperties.AddBeforeSlide(finalSectionStart, finalNames(sectionIndex))
-    CheckError "REBUILD_SECTIONS"
+    If finalCounts(sectionIndex) > 0 Then
+        sectionResult = target.SectionProperties.AddBeforeSlide(finalSectionStart, finalNames(sectionIndex))
+        CheckError "REBUILD_SECTIONS"
+    End If
     finalSectionStart = finalSectionStart + finalCounts(sectionIndex)
+Next
+' Add empty sections after the slide-bearing ones so adjacent blanks stay empty.
+For sectionIndex = 1 To finalSectionCount
+    If finalCounts(sectionIndex) = 0 Then
+        sectionResult = target.SectionProperties.AddSection(sectionIndex, finalNames(sectionIndex))
+        CheckError "REBUILD_SECTIONS"
+    End If
+Next
+' PowerPoint may reverse adjacent empty sections at the same slide boundary.
+' Verify the slide-bearing order, then normalize the final labels by position.
+For sectionIndex = 1 To finalSectionCount
+    If target.SectionProperties.SlidesCount(sectionIndex) <> finalCounts(sectionIndex) Then QuitWithError "REBUILD_SECTIONS"
+    target.SectionProperties.Rename sectionIndex, finalNames(sectionIndex)
+    CheckError "REBUILD_SECTIONS"
 Next
 
 target.Save

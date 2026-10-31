@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { getHymnTitleByNumber, findHymnByTitle, splitCombinedSongTitles } from '../utils';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface SongListProps {
   songs: string[];
@@ -66,10 +67,7 @@ export const SongList: React.FC<SongListProps> = ({
   };
 
   return (
-    <section className="glass-card">
-      <div className="song-list-header">
-        <h2 className="section-title">찬양 목록</h2>
-      </div>
+    <CollapsibleSection title="찬양 목록">
       <div style={{ marginBottom: '0', overflowY: 'auto' }}>
         {songs.map((song, idx) => {
           const trimmed = song.trim();
@@ -220,6 +218,6 @@ export const SongList: React.FC<SongListProps> = ({
           );
         })}
       </div>
-    </section>
+    </CollapsibleSection>
   );
 };

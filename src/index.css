@@ -32,6 +32,286 @@ body {
 }
 
 /* App Container */
+.worship-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: #e2e8f0;
+}
+
+.worship-tab {
+  min-height: 42px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.worship-tab.is-active {
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+
+.worship-tab:focus-visible,
+.btn:focus-visible {
+  outline: 2px solid #475569;
+  outline-offset: 3px;
+}
+
+.worship-panel[hidden] {
+  display: none;
+}
+
+.final-check-categories {
+  display: grid;
+  gap: 14px;
+}
+
+.final-check-list {
+  display: grid;
+  gap: 8px;
+}
+
+.final-check-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.final-check-toolbar .btn {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.final-check-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.final-check-item input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #4b5563;
+}
+
+.final-check-label {
+  flex: 1;
+  font-size: 14px;
+}
+
+.final-check-status {
+  color: #64748b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.final-check-item.is-checked {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.final-check-item.is-checked .final-check-status {
+  color: #166534;
+}
+
+.worship-progress {
+  display: grid;
+  gap: 14px;
+}
+
+.progress-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--card-bg);
+  font-size: 14px;
+}
+
+.progress-file strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-file .btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+
+.progress-section-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.progress-section-button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.progress-section-button.is-current {
+  background: #4b5563;
+  border-color: #4b5563;
+  color: #fff;
+}
+
+.progress-sections-empty {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.next-lyrics {
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 20px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.passage-groups {
+  display: grid;
+  gap: 14px;
+}
+
+.passage-group + .passage-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.passage-group > summary {
+  color: #475569;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.verse-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.verse-button {
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.verse-button.is-current {
+  background: #4b5563;
+  border-color: #4b5563;
+  color: #fff;
+}
+
+.verse-buttons-compact {
+  grid-template-columns: repeat(auto-fill, 40px);
+}
+
+.verse-buttons-compact .verse-button {
+  min-height: 32px;
+  height: 32px;
+  padding: 4px;
+}
+
+.progress-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.progress-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.progress-refresh:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.progress-refresh:focus-visible {
+  outline: 2px solid #475569;
+  outline-offset: 3px;
+}
+
+.progress-refresh.is-refreshing svg {
+  animation: progress-refresh-spin 0.8s linear infinite;
+}
+
+@keyframes progress-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-refresh.is-refreshing svg { animation: none; }
+}
+
+.progress-notice,
+.progress-error {
+  margin: 12px 0 0;
+  padding: 10px;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12px;
+}
+
+.progress-error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.worship-progress .btn:disabled,
+.progress-refresh:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
 .app-container {
   max-width: calc(var(--panel-width) + 20px);
   min-width: 350px;
@@ -75,6 +355,54 @@ h3 {
   color: var(--accent-color);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+.collapsible-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--accent-color);
+  list-style: none;
+  cursor: pointer;
+}
+
+.collapsible-heading::-webkit-details-marker {
+  display: none;
+}
+
+.collapsible-heading .section-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.collapsible-heading:focus-visible {
+  outline: 2px solid #475569;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+.collapsible-chevron {
+  flex-shrink: 0;
+  transform: rotate(180deg);
+}
+
+.collapsible-card:not([open]) > .collapsible-heading {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.collapsible-card:not([open]) > .collapsible-heading .collapsible-chevron {
+  transform: none;
+}
+
+.collapsible-content {
+  min-width: 0;
 }
 
 /* Form Elements */
@@ -269,22 +597,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .grid-cols-5 input {
   padding-left: 8px;
   padding-right: 8px;
-}
-
-.song-list-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.song-list-header .section-title {
-  margin: 0;
-  padding: 0;
-  border-bottom: 0;
 }
 
 .song-ppt-match {

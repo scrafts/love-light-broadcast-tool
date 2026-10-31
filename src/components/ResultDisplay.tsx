@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface ResultDisplayProps {
   date: Date;
@@ -83,7 +84,6 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
   const [youtubeLink, setYoutubeLink] = useState('');
   const [isBasicOnly, setIsBasicOnly] = useState(false);
   const [youtubeLinkError, setYoutubeLinkError] = useState('');
-  const [showDvrReminder, setShowDvrReminder] = useState(false);
   const [isClockCalibrationActive, setIsClockCalibrationActive] = useState(false);
   const [clockOffsetMilliseconds, setClockOffsetMilliseconds] = useState(() => readStoredClockOffset() ?? 0);
   const [hasClockCalibration, setHasClockCalibration] = useState(() => readStoredClockOffset() !== null);
@@ -246,13 +246,12 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
     setYoutubeLink('');
     setYoutubeLinkError('');
     setIsBasicOnly(false); // 초기화
-    setShowDvrReminder(true);
   };
 
   return (
     <>
       <div className="result-tools-with-clock">
-        <section className="glass-card result-tools-card">
+        <CollapsibleSection title="방송 도구" className="result-tools-card">
           <div className="result-tool-groups">
             <div className="result-tool-group">
               <div className="result-tool-buttons result-tool-buttons-youtube">
@@ -353,20 +352,7 @@ export const ResultDisplay: React.FC<ResultDisplayProps> = ({
         </div>
       )}
 
-      {showDvrReminder && (
-        <div style={{ marginTop: '12px', padding: '10px 12px', backgroundColor: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5', borderRadius: '8px', fontWeight: '700', fontSize: '13px', border: '1px solid rgba(239, 68, 68, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <span>DVR 해제하셨나요?</span>
-          <button
-            onClick={() => setShowDvrReminder(false)}
-            className="btn"
-            style={{ padding: '6px 12px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '12px' }}
-          >
-            예
-          </button>
-        </div>
-      )}
-
-        </section>
+        </CollapsibleSection>
 
         <div className="worship-clock-launch-row">
           <button
