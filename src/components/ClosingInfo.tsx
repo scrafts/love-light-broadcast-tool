@@ -11,13 +11,6 @@ interface ClosingInfoProps {
   setIsLovePraiseTeam: (val: boolean) => void;
   isForcedNonHymn: boolean;
   setIsForcedNonHymn: (val: boolean) => void;
-  pptMatch: {
-    status: 'matching' | 'matched' | 'missing' | 'ambiguous';
-    filePath?: string;
-    message: string;
-    options?: Array<{ filePath: string; label: string }>;
-  } | null;
-  onPptMatchSelect: (filePath: string) => void;
 }
 
 export const ClosingInfo: React.FC<ClosingInfoProps> = ({
@@ -28,9 +21,7 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
   isLovePraiseTeam,
   setIsLovePraiseTeam,
   isForcedNonHymn,
-  setIsForcedNonHymn,
-  pptMatch,
-  onPptMatchSelect
+  setIsForcedNonHymn
 }) => {
   const trimmed = closingSong.trim();
   const hymnTitleFromNumber = getHymnTitleByNumber(trimmed);
@@ -104,26 +95,6 @@ export const ClosingInfo: React.FC<ClosingInfoProps> = ({
           </label>
         )}
       </div>
-      {!isLovePraiseTeam && trimmed && pptMatch && (
-        <>
-          <div className={`song-ppt-match closing-ppt-match song-ppt-match-${pptMatch.status}`} title={pptMatch.filePath}>
-            {pptMatch.message}
-          </div>
-          {(pptMatch.options?.length ?? 0) > 1 && (
-            <div className="song-ppt-choice closing-ppt-choice">
-              <select
-                value={pptMatch.filePath ?? ''}
-                onChange={(event) => onPptMatchSelect(event.target.value)}
-              >
-                <option value="" disabled>사용할 PPT를 선택해주세요.</option>
-                {pptMatch.options?.map((option) => (
-                  <option key={option.filePath} value={option.filePath}>{option.label}</option>
-                ))}
-              </select>
-            </div>
-          )}
-        </>
-      )}
     </CollapsibleSection>
   );
 };

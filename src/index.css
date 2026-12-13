@@ -34,7 +34,7 @@ body {
 /* App Container */
 .worship-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   margin-bottom: 14px;
@@ -127,189 +127,6 @@ body {
 
 .final-check-item.is-checked .final-check-status {
   color: #166534;
-}
-
-.worship-progress {
-  display: grid;
-  gap: 14px;
-}
-
-.progress-file {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--card-bg);
-  font-size: 14px;
-}
-
-.progress-file strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.progress-file .btn {
-  flex-shrink: 0;
-  padding: 7px 12px;
-  font-size: 12px;
-}
-
-.progress-section-buttons {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.progress-section-button {
-  min-width: 0;
-  min-height: 36px;
-  padding: 7px 8px;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.progress-section-button.is-current {
-  background: #4b5563;
-  border-color: #4b5563;
-  color: #fff;
-}
-
-.progress-sections-empty {
-  grid-column: 1 / -1;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.next-lyrics {
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: #f8fafc;
-  color: #1e293b;
-  font-size: 20px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.passage-groups {
-  display: grid;
-  gap: 14px;
-}
-
-.passage-group + .passage-group {
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
-}
-
-.passage-group > summary {
-  color: #475569;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.verse-buttons {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.verse-button {
-  min-height: 34px;
-  padding: 6px 8px;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.verse-button.is-current {
-  background: #4b5563;
-  border-color: #4b5563;
-  color: #fff;
-}
-
-.verse-buttons-compact {
-  grid-template-columns: repeat(auto-fill, 40px);
-}
-
-.verse-buttons-compact .verse-button {
-  min-height: 32px;
-  height: 32px;
-  padding: 4px;
-}
-
-.progress-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.progress-refresh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid #cbd5e1;
-  border-radius: 50%;
-  background: #fff;
-  color: #64748b;
-  cursor: pointer;
-}
-
-.progress-refresh:hover {
-  background: #f1f5f9;
-  color: #334155;
-}
-
-.progress-refresh:focus-visible {
-  outline: 2px solid #475569;
-  outline-offset: 3px;
-}
-
-.progress-refresh.is-refreshing svg {
-  animation: progress-refresh-spin 0.8s linear infinite;
-}
-
-@keyframes progress-refresh-spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .progress-refresh.is-refreshing svg { animation: none; }
-}
-
-.progress-notice,
-.progress-error {
-  margin: 12px 0 0;
-  padding: 10px;
-  border: 1px solid #fcd34d;
-  border-radius: 4px;
-  background: #fffbeb;
-  color: #92400e;
-  font-size: 12px;
-}
-
-.progress-error {
-  border-color: #fecaca;
-  background: #fef2f2;
-  color: #991b1b;
-}
-
-.worship-progress .btn:disabled,
-.progress-refresh:disabled {
-  opacity: 0.45;
-  cursor: default;
-  filter: none;
 }
 
 .app-container {
@@ -599,29 +416,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   padding-right: 8px;
 }
 
-.song-ppt-match {
-  margin-top: 6px;
-  padding-left: 30px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #64748b;
-  font-size: 12px;
-}
-
-.song-ppt-match-matched {
-  color: #15803d;
-}
-
-.song-ppt-match-matching {
-  color: #64748b;
-}
-
-.song-ppt-match-missing,
-.song-ppt-match-ambiguous {
-  color: #b45309;
-}
-
 .combined-hymn-preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -636,86 +430,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   color: #64748b;
   font-size: 12px;
   line-height: 1.45;
-}
-
-.song-ppt-results {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px 14px;
-  margin-top: 6px;
-  padding-right: 48px;
-  padding-left: 30px;
-}
-
-.song-ppt-results-combined {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.song-ppt-part,
-.song-ppt-match {
-  min-width: 0;
-}
-
-.song-ppt-results .song-ppt-match {
-  margin-top: 0;
-  padding-left: 0;
-}
-
-.song-ppt-link {
-  display: block;
-  max-width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.song-ppt-link:hover {
-  color: #166534;
-}
-
-.song-ppt-link:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.song-ppt-choice {
-  margin-top: 6px;
-}
-
-.song-ppt-choice select {
-  width: 100%;
-  min-height: 36px;
-  padding: 7px 10px;
-  border-color: #f59e0b;
-  color: #92400e;
-  font-size: 12px;
-}
-
-.closing-ppt-choice {
-  padding-left: 0;
-}
-
-.closing-ppt-match {
-  padding-left: 0;
-}
-
-.song-ppt-status {
-  margin-top: 10px;
-  padding: 9px 10px;
-  border: 1px solid #e2e8f0;
-  border-radius: 4px;
-  background: #f8fafc;
-  color: #64748b;
-  font-size: 12px;
-  white-space: pre-line;
 }
 
 .top-input-stack > .glass-card {
@@ -737,7 +451,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   box-sizing: border-box;
 }
 
-.result-tools-with-clock {
+.result-tools {
   width: 100%;
 }
 
@@ -758,11 +472,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   min-width: 0;
 }
 
-.result-tool-group-ppt {
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
-}
-
 .result-tool-buttons {
   display: grid;
   gap: 8px;
@@ -770,10 +479,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .result-tool-buttons-youtube {
   grid-template-columns: repeat(3, minmax(108px, 124px));
-}
-
-.result-tool-buttons-ppt {
-  grid-template-columns: repeat(2, minmax(108px, 124px));
 }
 
 .result-tool-buttons .btn {
@@ -789,45 +494,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   opacity: 0.65;
 }
 
-.result-ppt-status {
-  grid-column: 1;
-  margin-top: 8px;
-}
-
-.worship-clock-launch-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
-}
-
-.worship-clock-launch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  padding: 0;
-  border: 1px solid #94a3b8;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
-  cursor: pointer;
-  font-size: 25px;
-  line-height: 1;
-}
-
-.worship-clock-launch:hover {
-  background: #f1f5f9;
-  border-color: #64748b;
-}
-
 @media (max-width: 760px) {
   .result-tool-buttons-youtube {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .result-tool-buttons-ppt {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .result-tool-buttons .btn {

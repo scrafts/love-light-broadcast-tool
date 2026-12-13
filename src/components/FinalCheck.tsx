@@ -4,25 +4,10 @@ import { CollapsibleSection } from './CollapsibleSection';
 type CheckItem = {
   id: string;
   label: string;
-  appliesTo?: 'sunday' | 'friday-or-sunday';
+  appliesTo?: 'sunday';
 };
 
 const CHECK_CATEGORIES: Array<{ title: string; items: CheckItem[] }> = [
-  {
-    title: 'PPT',
-    items: [
-      { id: 'ppt-songs', label: '찬양을 모두 넣었나요?' },
-      { id: 'ppt-song-order', label: '찬양 순서가 맞나요?' },
-      { id: 'ppt-song-titles', label: '간주와 후주 슬라이드에 찬양 제목을 넣었나요?' },
-      { id: 'ppt-sermon-title', label: '말씀 제목과 성경 주소를 수정했나요?' },
-      { id: 'ppt-passage', label: '성경 본문을 정확하게 넣었나요?' },
-      { id: 'ppt-passage-typos', label: '성경 본문에 오타가 없나요?' },
-      { id: 'ppt-passage-continued', label: '긴 본문에 (계속)을 표시했나요?' },
-      { id: 'ppt-bulletin-passage', label: '주보에 있는 성경 본문을 넣었나요?', appliesTo: 'sunday' },
-      { id: 'ppt-extra-passages', label: '본문 범위 밖의 말씀도 넣었나요?' },
-      { id: 'ppt-closing-song', label: '설교 후 찬양을 넣었나요?', appliesTo: 'friday-or-sunday' },
-    ],
-  },
   {
     title: '방송',
     items: [
@@ -42,10 +27,9 @@ const CHECK_CATEGORIES: Array<{ title: string; items: CheckItem[] }> = [
 
 interface FinalCheckProps {
   isSunday: boolean;
-  isFriday: boolean;
 }
 
-export const FinalCheck: React.FC<FinalCheckProps> = ({ isSunday, isFriday }) => {
+export const FinalCheck: React.FC<FinalCheckProps> = ({ isSunday }) => {
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
 
   return (
@@ -59,8 +43,7 @@ export const FinalCheck: React.FC<FinalCheckProps> = ({ isSunday, isFriday }) =>
         <CollapsibleSection key={category.title} title={category.title}>
           <div className="final-check-list">
             {category.items.filter((item) => (
-              item.appliesTo === 'sunday' ? isSunday
-                : item.appliesTo === 'friday-or-sunday' ? isFriday || isSunday : true
+              item.appliesTo === 'sunday' ? isSunday : true
             )).map((item) => {
               const isChecked = checkedItems[item.id] ?? false;
               return (

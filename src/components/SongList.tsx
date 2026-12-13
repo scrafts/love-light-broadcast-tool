@@ -4,18 +4,8 @@ import { CollapsibleSection } from './CollapsibleSection';
 
 interface SongListProps {
   songs: string[];
-  pptFolderPath: string;
-  pptMatches: Array<Array<{
-    status: 'matching' | 'matched' | 'missing' | 'ambiguous';
-    filePath?: string;
-    message: string;
-    options?: Array<{ filePath: string; label: string }>;
-  }>>;
   forcedNonHymnSongs: boolean[];
-  openingPptKey: string | null;
   onSongChange: (index: number, value: string) => void;
-  onPptMatchSelect: (songIndex: number, partIndex: number, filePath: string) => void;
-  onOpenMatchedPowerPoint: (songIndex: number, partIndex: number) => void;
   onForceNonHymnChange: (index: number, value: boolean) => void;
   onAddSong: (index?: number) => void;
   onRemoveSong: (index: number) => void;
@@ -23,13 +13,8 @@ interface SongListProps {
 
 export const SongList: React.FC<SongListProps> = ({
   songs,
-  pptFolderPath,
-  pptMatches,
   forcedNonHymnSongs,
-  openingPptKey,
   onSongChange,
-  onPptMatchSelect,
-  onOpenMatchedPowerPoint,
   onForceNonHymnChange,
   onAddSong,
   onRemoveSong
@@ -85,7 +70,6 @@ export const SongList: React.FC<SongListProps> = ({
           const hasHymnCandidate = Boolean(hymnMatch || hymnTitleByNumber);
           const canForceNonHymn = Boolean(hymnMatch);
           const showDropdown = !isForcedNonHymn && hymnMatch && hymnMatch.numbers.length > 1 && !song.includes('(새찬송가');
-          const songPptMatches = pptMatches[idx] ?? [];
 
           return (
             <div key={idx} className="mb-4">
@@ -167,51 +151,6 @@ export const SongList: React.FC<SongListProps> = ({
                       <option key={num} value={num}>{num}장</option>
                     ))}
                   </select>
-                </div>
-              )}
-              {trimmed && (
-                <div className={`song-ppt-results ${songParts.length > 1 ? 'song-ppt-results-combined' : ''}`}>
-                  {songParts.map((songPart, partIndex) => {
-                    const pptMatch = songPptMatches[partIndex];
-                    const hasMultiplePptOptions = (pptMatch?.options?.length ?? 0) > 1;
-                    const openingKey = `${idx}:${partIndex}`;
-                    const resultText = pptMatch?.message
-                      || (pptFolderPath ? 'PPT 찾는 중...' : '찬양 PPT 폴더를 선택해주세요.');
-                    const numberedResultText = songParts.length > 1
-                      ? `${partIndex + 1}. ${resultText}`
-                      : resultText;
-
-                    return (
-                      <div key={`${songPart}-${partIndex}`} className="song-ppt-part">
-                        <div className={`song-ppt-match song-ppt-match-${pptMatch?.status ?? 'missing'}`}>
-                          {pptMatch?.status === 'matched' && pptMatch.filePath ? (
-                            <button
-                              type="button"
-                              className="song-ppt-link"
-                              onClick={() => onOpenMatchedPowerPoint(idx, partIndex)}
-                              disabled={openingPptKey === openingKey}
-                              title={pptMatch.filePath}
-                            >
-                              {openingPptKey === openingKey ? '여는 중...' : numberedResultText}
-                            </button>
-                          ) : numberedResultText}
-                        </div>
-                        {hasMultiplePptOptions && (
-                          <div className="song-ppt-choice">
-                            <select
-                              value={pptMatch?.filePath ?? ''}
-                              onChange={(event) => onPptMatchSelect(idx, partIndex, event.target.value)}
-                            >
-                              <option value="" disabled>사용할 PPT를 선택해주세요.</option>
-                              {pptMatch?.options?.map((option) => (
-                                <option key={option.filePath} value={option.filePath}>{option.label}</option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
                 </div>
               )}
             </div>

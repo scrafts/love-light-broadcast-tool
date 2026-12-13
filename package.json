@@ -5,8 +5,6 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "test:powerpoint": "tsc -p electron/tsconfig.json && node --test tests/powerpoint.integration.cjs",
-    "test:worship": "tsc -p electron/tsconfig.json && node --test tests/real-worship.integration.cjs",
     "dev": "vite",
     "build": "tsc && vite build && tsc -p electron/tsconfig.json && electron-builder",
     "preview": "vite preview",
@@ -23,24 +21,6 @@
     "directories": {
       "output": "release"
     },
-    "extraResources": [
-      {
-        "from": "electron/powerpoint-merge.vbs",
-        "to": "powerpoint-merge.vbs"
-      },
-      {
-        "from": "electron/powerpoint-control.vbs",
-        "to": "powerpoint-control.vbs"
-      },
-      {
-        "from": "electron/powerpoint-watch.ps1",
-        "to": "powerpoint-watch.ps1"
-      },
-      {
-        "from": "electron/powerpoint-watch.cs",
-        "to": "powerpoint-watch.cs"
-      }
-    ],
     "artifactName": "love-light-broadcast-tool-setup-${version}.${ext}",
     "win": {
       "target": "nsis",

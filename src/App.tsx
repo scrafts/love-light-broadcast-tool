@@ -1,20 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { BIBLE_STRUCTURE } from './data/bibleData';
+import React, { useState, useEffect } from 'react';
 import { CHURCH_NAME_KO, CHURCH_NAME_EN, FRIDAY_NOTICE } from './constants';
-import { getWeekday, formatDate, formatSongTitle, formatClosingSong, getHymnTitleByNumber, findHymnByTitle, splitCombinedSongTitles } from './utils';
+import { getWeekday, formatDate, formatSongTitle, formatClosingSong } from './utils';
 
 // Components
 import { WorshipInfo } from './components/WorshipInfo';
 import { SongList } from './components/SongList';
 import { ClosingInfo } from './components/ClosingInfo';
 import { ResultDisplay } from './components/ResultDisplay';
-import { WorshipProgress } from './components/WorshipProgress';
 import { FinalCheck } from './components/FinalCheck';
 
 const WORSHIP_TABS = [
     ['preparation', '예배 준비'],
     ['check', '최종점검'],
-    ['progress', '예배 진행'],
 ] as const;
 
 type Passage = {
@@ -22,27 +19,6 @@ type Passage = {
     chapter: string | number;
     verseStart: string | number;
     verseEnd: string | number;
-};
-
-type PptMatch = {
-    status: 'matching' | 'matched' | 'missing' | 'ambiguous';
-    filePath?: string;
-    message: string;
-    options?: Array<{ filePath: string; label: string }>;
-};
-
-const applyPptSelection = (match: PptMatch, selectedPath?: string): PptMatch => {
-    if (!selectedPath) return match;
-
-    const selectedOption = match.options?.find((option) => option.filePath === selectedPath);
-    return selectedOption
-        ? {
-            status: 'matched',
-            filePath: selectedOption.filePath,
-            message: selectedOption.label,
-            options: match.options,
-        }
-        : match;
 };
 
 const formatVerseRange = (passage: Passage) => {
@@ -73,25 +49,9 @@ const formatPassages = (passages: Passage[]) => {
     }).join(', ');
 };
 
-const getPowerPointLookup = (song: string, forceNonHymn: boolean) => {
-    const trimmed = song.trim();
-    const baseTitle = trimmed.replace(/\s*\(새찬송가\s*\d+장\)\s*$/, '').trim();
-    const candidates = [trimmed, baseTitle];
-
-    if (!forceNonHymn) {
-        const hymnTitleByNumber = /^\d+$/.test(baseTitle) ? getHymnTitleByNumber(baseTitle) : null;
-        const hymnMatch = findHymnByTitle(baseTitle);
-        if (hymnTitleByNumber) candidates.push(hymnTitleByNumber);
-        if (hymnMatch) candidates.push(hymnMatch.title);
-    }
-
-    return { query: trimmed, candidates: [...new Set(candidates.filter(Boolean))] };
-};
-
 export default function App() {
     // --- State Management ---
     const [activeTab, setActiveTab] = useState<typeof WORSHIP_TABS[number][0]>('preparation');
-    const [controlledPptPath, setControlledPptPath] = useState('');
 
     // 예배 정보
     const [title, setTitle] = useState('');
@@ -115,15 +75,6 @@ export default function App() {
     // 찬양 목록
     const [songs, setSongs] = useState<string[]>(['']);
     const [forcedNonHymnSongs, setForcedNonHymnSongs] = useState<boolean[]>([false]);
-    const [pptFolderPath, setPptFolderPath] = useState(() => localStorage.getItem('songPptFolderPath') ?? '');
-    const [pptMatches, setPptMatches] = useState<PptMatch[][]>([]);
-    const [closingPptMatch, setClosingPptMatch] = useState<PptMatch | null>(null);
-    const [pptStatus, setPptStatus] = useState('');
-    const [isOpeningPowerPoint, setIsOpeningPowerPoint] = useState(false);
-    const [isOpeningWorshipPowerPoint, setIsOpeningWorshipPowerPoint] = useState(false);
-    const [openingSongPptKey, setOpeningSongPptKey] = useState<string | null>(null);
-    const matchedPptSignaturesRef = useRef<string[]>([]);
-    const matchedClosingPptSignatureRef = useRef('');
 
     // 후반부 찬양/헌금
     const [closingSong, setClosingSong] = useState('');
@@ -155,111 +106,6 @@ export default function App() {
         setIsLovePraiseTeam(false);
     }, [worshipTypeSelection, worshipTypeCustom]);
 
-    useEffect(() => {
-        return window.electronAPI?.onPowerPointFolderSelected((folderPath) => {
-            setPptFolderPath(folderPath);
-            localStorage.setItem('songPptFolderPath', folderPath);
-            setPptStatus('찬양 PPT 폴더를 변경했습니다.');
-        });
-    }, []);
-
-    useEffect(() => {
-        const lookups = getPowerPointLookups();
-        const signatures = lookups.map((songLookups) => `${pptFolderPath}|${songLookups
-            .map((lookup) => lookup.candidates.join('\u0001'))
-            .join('\u0002')}`);
-
-        if (!pptFolderPath || !window.electronAPI) {
-            setPptMatches(songs.map((song, songIndex) => lookups[songIndex].map(() => ({
-                status: 'missing',
-                message: song.trim() ? '찬양 PPT 폴더를 선택해주세요.' : '',
-            }))));
-            matchedPptSignaturesRef.current = signatures;
-            return;
-        }
-
-        const changedIndexes = signatures
-            .map((signature, index) => (
-                songs[index].trim() && signature !== matchedPptSignaturesRef.current[index] ? index : -1
-            ))
-            .filter((index) => index >= 0);
-        matchedPptSignaturesRef.current = matchedPptSignaturesRef.current.slice(0, signatures.length);
-        signatures.forEach((signature, index) => {
-            if (!songs[index].trim()) matchedPptSignaturesRef.current[index] = signature;
-        });
-
-        setPptMatches((previousMatches) => songs.map((song, index) => {
-            if (!song.trim()) return [];
-            if (changedIndexes.includes(index)) {
-                return lookups[index].map(() => ({ status: 'matching', message: 'PPT 찾는 중...' }));
-            }
-            return previousMatches[index]
-                ?? lookups[index].map(() => ({ status: 'matching', message: 'PPT 찾는 중...' }));
-        }));
-        if (changedIndexes.length === 0) return;
-
-        let cancelled = false;
-        const timeoutId = window.setTimeout(async () => {
-            const requestedLookups = changedIndexes.flatMap((index) => lookups[index]);
-            const matches = await window.electronAPI?.findSongPowerPoints({
-                folderPath: pptFolderPath,
-                songs: requestedLookups,
-            });
-            if (!cancelled && matches) {
-                setPptMatches((previousMatches) => {
-                    const nextMatches = [...previousMatches];
-                    let resultIndex = 0;
-                    changedIndexes.forEach((songIndex) => {
-                        nextMatches[songIndex] = lookups[songIndex].map(() => matches[resultIndex++]);
-                        matchedPptSignaturesRef.current[songIndex] = signatures[songIndex];
-                    });
-                    return nextMatches;
-                });
-            }
-        }, 300);
-
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timeoutId);
-        };
-    }, [songs, forcedNonHymnSongs, pptFolderPath]);
-
-    useEffect(() => {
-        const shouldMatch = isFridayOrSunday && !isLovePraiseTeam && Boolean(closingSong.trim());
-        const lookup = getPowerPointLookup(closingSong, isClosingSongForcedNonHymn);
-        const signature = `${pptFolderPath}|${lookup.candidates.join('\u0001')}`;
-
-        if (!shouldMatch) {
-            setClosingPptMatch(null);
-            matchedClosingPptSignatureRef.current = signature;
-            return;
-        }
-        if (!pptFolderPath || !window.electronAPI) {
-            setClosingPptMatch({ status: 'missing', message: '찬양 PPT 폴더를 선택해주세요.' });
-            matchedClosingPptSignatureRef.current = signature;
-            return;
-        }
-        if (signature === matchedClosingPptSignatureRef.current) return;
-
-        let cancelled = false;
-        setClosingPptMatch({ status: 'matching', message: 'PPT 찾는 중...' });
-        const timeoutId = window.setTimeout(async () => {
-            const matches = await window.electronAPI?.findSongPowerPoints({
-                folderPath: pptFolderPath,
-                songs: [lookup],
-            });
-            if (!cancelled && matches?.[0]) {
-                setClosingPptMatch(matches[0]);
-                matchedClosingPptSignatureRef.current = signature;
-            }
-        }, 300);
-
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timeoutId);
-        };
-    }, [closingSong, isClosingSongForcedNonHymn, isLovePraiseTeam, isFridayOrSunday, pptFolderPath]);
-
     // --- Handlers ---
 
     const handleSongChange = (index: number, value: string) => {
@@ -272,41 +118,6 @@ export default function App() {
         const newForced = [...forcedNonHymnSongs];
         newForced[index] = value;
         setForcedNonHymnSongs(newForced);
-    };
-
-    const handlePptMatchSelect = (songIndex: number, partIndex: number, filePath: string) => {
-        setPptMatches((previousMatches) => previousMatches.map((songMatches, matchSongIndex) => (
-            matchSongIndex === songIndex
-                ? songMatches.map((match, matchPartIndex) => (
-                    matchPartIndex === partIndex ? applyPptSelection(match, filePath) : match
-                ))
-                : songMatches
-        )));
-    };
-
-    const handleClosingPptMatchSelect = (filePath: string) => {
-        setClosingPptMatch((previousMatch) => (
-            previousMatch ? applyPptSelection(previousMatch, filePath) : previousMatch
-        ));
-    };
-
-    const handleOpenMatchedSongPowerPoint = async (songIndex: number, partIndex: number) => {
-        const filePath = pptMatches[songIndex]?.[partIndex]?.filePath;
-        if (!filePath || !window.electronAPI) return;
-
-        const openingKey = `${songIndex}:${partIndex}`;
-        setOpeningSongPptKey(openingKey);
-        setPptStatus('');
-
-        try {
-            const result = await window.electronAPI.openPowerPointFile(filePath);
-            setPptStatus(result.message);
-            if (result.success && result.outputPath) setControlledPptPath(result.outputPath);
-        } catch (error) {
-            setPptStatus(error instanceof Error ? error.message : '찬양 PPT를 열지 못했습니다.');
-        } finally {
-            setOpeningSongPptKey(null);
-        }
     };
 
     const addSong = (index?: number) => {
@@ -332,140 +143,6 @@ export default function App() {
         }
         setSongs(songs.filter((_, i) => i !== index));
         setForcedNonHymnSongs(forcedNonHymnSongs.filter((_, i) => i !== index));
-    };
-
-    const getPowerPointLookups = () => songs.map((song, index) => (
-        splitCombinedSongTitles(song).map((songPart) => (
-            getPowerPointLookup(songPart, forcedNonHymnSongs[index] ?? false)
-        ))
-    ));
-
-    const handleOpenWorshipPowerPoint = async () => {
-        if (!window.electronAPI) {
-            setPptStatus('설치된 프로그램에서만 PPT 열기를 사용할 수 있습니다.');
-            return;
-        }
-
-        setIsOpeningWorshipPowerPoint(true);
-        setPptStatus('');
-
-        try {
-            const result = await window.electronAPI.openWorshipPowerPoint(effectiveWorshipType);
-            setPptStatus(result.message);
-            if (result.success && result.outputPath) setControlledPptPath(result.outputPath);
-        } catch (error) {
-            setPptStatus(error instanceof Error ? error.message : '예배 PPT를 열지 못했습니다.');
-        } finally {
-            setIsOpeningWorshipPowerPoint(false);
-        }
-    };
-
-    const handleOpenPowerPoint = async () => {
-        if (!window.electronAPI) {
-            setPptStatus('설치된 프로그램에서만 PPT 열기를 사용할 수 있습니다.');
-            return;
-        }
-        if (!songs.some((song) => song.trim())) {
-            setPptStatus('찬양 제목을 먼저 입력해주세요.');
-            return;
-        }
-
-        setIsOpeningPowerPoint(true);
-        setPptStatus('찬양 PPT를 확인하는 중입니다...');
-
-        try {
-            let folderPath = pptFolderPath;
-            if (!folderPath) {
-                folderPath = await window.electronAPI.selectPowerPointFolder() ?? '';
-                if (!folderPath) {
-                    setPptStatus('찬양 PPT 폴더를 선택해주세요.');
-                    return;
-                }
-                setPptFolderPath(folderPath);
-                localStorage.setItem('songPptFolderPath', folderPath);
-            }
-
-            const shouldReplaceClosing = isFridayOrSunday && !isLovePraiseTeam && Boolean(closingSong.trim());
-            const openingLookups = getPowerPointLookups();
-            const openingLookupEntries = openingLookups.flatMap((songLookups, songIndex) => (
-                songLookups.map((lookup, partIndex) => ({ lookup, songIndex, partIndex }))
-            ));
-            const allLookups = shouldReplaceClosing
-                ? [
-                    ...openingLookupEntries.map(({ lookup }) => lookup),
-                    getPowerPointLookup(closingSong, isClosingSongForcedNonHymn),
-                ]
-                : openingLookupEntries.map(({ lookup }) => lookup);
-            const allMatches = await window.electronAPI.findSongPowerPoints({
-                folderPath,
-                songs: allLookups,
-            });
-            const matches = songs.map((_, songIndex) => (
-                openingLookups[songIndex].map(() => null as PptMatch | null)
-            ));
-            openingLookupEntries.forEach(({ songIndex, partIndex }, resultIndex) => {
-                matches[songIndex][partIndex] = applyPptSelection(
-                    allMatches[resultIndex],
-                    pptMatches[songIndex]?.[partIndex]?.filePath,
-                );
-            });
-            const resolvedMatches = matches.map((songMatches) => (
-                songMatches.filter((match): match is PptMatch => Boolean(match))
-            ));
-            const rawClosingMatch = shouldReplaceClosing ? allMatches[openingLookupEntries.length] : null;
-            const finalClosingMatch = rawClosingMatch
-                ? applyPptSelection(rawClosingMatch, closingPptMatch?.filePath)
-                : null;
-            setPptMatches(resolvedMatches);
-            setClosingPptMatch(finalClosingMatch);
-
-            const missingNotices = openingLookupEntries.flatMap(({ lookup, songIndex, partIndex }) => {
-                const match = resolvedMatches[songIndex]?.[partIndex];
-                if (match?.status === 'matched') return [];
-                const reason = match?.status === 'ambiguous'
-                    ? '의 PPT가 여러 개라 사용할 파일을 정하지 못했습니다.' : '을 찾을 수 없습니다.';
-                return [`${songIndex + 1}번 곡 (${lookup.query})${reason}\n직접 만들어 주세요.`];
-            });
-            if (shouldReplaceClosing && finalClosingMatch?.status !== 'matched') {
-                const reason = finalClosingMatch?.status === 'ambiguous'
-                    ? '의 PPT가 여러 개라 사용할 파일을 정하지 못했습니다.' : '을 찾을 수 없습니다.';
-                missingNotices.push(`설교 후 찬양 (${closingSong.trim()})${reason}\n직접 만들어 주세요.`);
-            }
-            if (missingNotices.length > 0) window.alert(missingNotices.join('\n\n'));
-
-            const openingPaths = openingLookupEntries
-                .map(({ songIndex, partIndex }) => {
-                    const match = resolvedMatches[songIndex]?.[partIndex];
-                    return match?.status === 'matched' ? match.filePath ?? null : null;
-                });
-            const matchedClosingPath = finalClosingMatch?.status === 'matched'
-                ? finalClosingMatch.filePath
-                : undefined;
-
-            let basePath: string | undefined;
-            if (worshipTypeSelection === '기타') {
-                basePath = await window.electronAPI.selectPowerPointFile() ?? undefined;
-                if (!basePath) {
-                    setPptStatus('예배 기준 PPT를 선택해주세요.');
-                    return;
-                }
-            }
-
-            const result = await window.electronAPI.mergePowerPointFiles({
-                sourcePaths: openingPaths,
-                folderPath,
-                worshipType: effectiveWorshipType,
-                basePath,
-                closingSourcePath: matchedClosingPath,
-                closingSectionName: shouldReplaceClosing ? (isFriday ? '찬송가' : '봉헌') : undefined,
-            });
-            setPptStatus(result.message);
-            if (result.success && result.outputPath) setControlledPptPath(result.outputPath);
-        } catch (error) {
-            setPptStatus(error instanceof Error ? error.message : 'PPT를 만드는 중 오류가 발생했습니다.');
-        } finally {
-            setIsOpeningPowerPoint(false);
-        }
     };
 
     const copyToClipboard = async (text: string, label: string) => {
@@ -565,13 +242,8 @@ export default function App() {
                 <div className="bottom-tools-row">
                     <SongList
                         songs={songs}
-                        pptFolderPath={pptFolderPath}
-                        pptMatches={pptMatches}
                         forcedNonHymnSongs={forcedNonHymnSongs}
-                        openingPptKey={openingSongPptKey}
                         onSongChange={handleSongChange}
-                        onPptMatchSelect={handlePptMatchSelect}
-                        onOpenMatchedPowerPoint={handleOpenMatchedSongPowerPoint}
                         onForceNonHymnChange={handleSongForceNonHymnChange}
                         onAddSong={addSong}
                         onRemoveSong={removeSong}
@@ -587,8 +259,6 @@ export default function App() {
                             setIsLovePraiseTeam={setIsLovePraiseTeam}
                             isForcedNonHymn={isClosingSongForcedNonHymn}
                             setIsForcedNonHymn={setIsClosingSongForcedNonHymn}
-                            pptMatch={closingPptMatch}
-                            onPptMatchSelect={handleClosingPptMatchSelect}
                         />
                     )}
 
@@ -599,23 +269,12 @@ export default function App() {
                         descriptionResult={generateDescriptionString()}
                         onCopy={copyToClipboard}
                         copyStatus={copyStatus}
-                        pptStatus={pptStatus}
-                        pptFolderPath={pptFolderPath}
-                        isOpeningWorshipPowerPoint={isOpeningWorshipPowerPoint}
-                        isOpeningSongPowerPoint={isOpeningPowerPoint}
-                        onOpenWorshipPowerPoint={handleOpenWorshipPowerPoint}
-                        onOpenSongPowerPoint={handleOpenPowerPoint}
                     />
                 </div>
             </div>
             <div id="worship-panel-check" role="tabpanel" aria-labelledby="worship-tab-check"
                 className="worship-panel" hidden={activeTab !== 'check'}>
-                <FinalCheck isSunday={isSunday} isFriday={isFriday} />
-            </div>
-            <div id="worship-panel-progress" role="tabpanel" aria-labelledby="worship-tab-progress"
-                className="worship-panel" hidden={activeTab !== 'progress'}>
-                <WorshipProgress isActive={activeTab === 'progress'} filePath={controlledPptPath}
-                    onFilePathChange={setControlledPptPath} />
+                <FinalCheck isSunday={isSunday} />
             </div>
         </div>
     );
