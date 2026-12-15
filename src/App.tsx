@@ -7,13 +7,6 @@ import { WorshipInfo } from './components/WorshipInfo';
 import { SongList } from './components/SongList';
 import { ClosingInfo } from './components/ClosingInfo';
 import { ResultDisplay } from './components/ResultDisplay';
-import { FinalCheck } from './components/FinalCheck';
-
-const WORSHIP_TABS = [
-    ['preparation', '예배 준비'],
-    ['check', '최종점검'],
-] as const;
-
 type Passage = {
     book: string;
     chapter: string | number;
@@ -51,8 +44,6 @@ const formatPassages = (passages: Passage[]) => {
 
 export default function App() {
     // --- State Management ---
-    const [activeTab, setActiveTab] = useState<typeof WORSHIP_TABS[number][0]>('preparation');
-
     // 예배 정보
     const [title, setTitle] = useState('');
 
@@ -208,27 +199,7 @@ export default function App() {
 
     return (
         <div className="app-container">
-            <nav className="worship-tabs" role="tablist" aria-label="예배 작업">
-                {WORSHIP_TABS.map(([tab, label], index) => (
-                    <button type="button" key={tab} id={`worship-tab-${tab}`} role="tab"
-                        aria-selected={activeTab === tab} aria-controls={`worship-panel-${tab}`}
-                        tabIndex={activeTab === tab ? 0 : -1}
-                        className={`worship-tab${activeTab === tab ? ' is-active' : ''}`}
-                        onClick={() => setActiveTab(tab)}
-                        onKeyDown={(event) => {
-                            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                            event.preventDefault();
-                            const nextIndex = event.key === 'Home' ? 0
-                                : event.key === 'End' ? WORSHIP_TABS.length - 1
-                                    : (index + (event.key === 'ArrowRight' ? 1 : -1) + WORSHIP_TABS.length) % WORSHIP_TABS.length;
-                            const nextTab = WORSHIP_TABS[nextIndex][0];
-                            setActiveTab(nextTab);
-                            document.getElementById(`worship-tab-${nextTab}`)?.focus();
-                        }}>{label}</button>
-                ))}
-            </nav>
-            <div id="worship-panel-preparation" role="tabpanel" aria-labelledby="worship-tab-preparation"
-                className="worship-panel flex flex-column gap-20 top-input-stack" hidden={activeTab !== 'preparation'}>
+            <div className="flex flex-column gap-20 top-input-stack">
                 <WorshipInfo
                     title={title} setTitle={setTitle}
                     leaderSelection={leaderSelection} setLeaderSelection={setLeaderSelection}
@@ -271,10 +242,6 @@ export default function App() {
                         copyStatus={copyStatus}
                     />
                 </div>
-            </div>
-            <div id="worship-panel-check" role="tabpanel" aria-labelledby="worship-tab-check"
-                className="worship-panel" hidden={activeTab !== 'check'}>
-                <FinalCheck isSunday={isSunday} />
             </div>
         </div>
     );
